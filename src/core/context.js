@@ -18,6 +18,11 @@ import { PanelService } from '../services/panelService.js';
 import { ResetService } from '../services/resetService.js';
 import { AuditService } from '../services/auditService.js';
 import { ActivityService } from '../services/activityService.js';
+import { SeasonService } from '../services/seasonService.js';
+import { DigestService } from '../services/digestService.js';
+import { TeamGoalService } from '../services/teamGoalService.js';
+import { PreferenceService } from '../services/preferenceService.js';
+import { RetentionService } from '../services/retentionService.js';
 
 import { render as panelRender } from '../ui/panelRenderer.js';
 
@@ -47,6 +52,11 @@ export function createContext({ client, config, db, logger }) {
   services.panel = new PanelService({ db, config, services });
   services.reset = new ResetService({ db, config, services });
   services.audit = new AuditService({ db, config, services });
+  services.season = new SeasonService({ db, config, services });
+  services.digest = new DigestService({ db, config, services });
+  services.teamGoal = new TeamGoalService({ db, config, services });
+  services.preferences = new PreferenceService({ db, config, services });
+  services.retention = new RetentionService({ db, config, services });
   services.activity = new ActivityService({ db, config, services });
 
   services.panel.renderer = { render: panelRender };

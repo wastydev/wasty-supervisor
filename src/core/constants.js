@@ -14,6 +14,7 @@ export const CATEGORIES = {
   STREAK: 'streak',
   ACHIEVEMENT: 'achievement',
   WEEKLY_STAFF: 'weekly_staff',
+  TEAM_GOAL: 'team_goal',
 };
 
 // "Aktivite" sayılan ve pasiflik radarını sıfırlayan kategoriler.

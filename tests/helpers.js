@@ -14,6 +14,7 @@ export function baseConfig() {
       achievementLog: '',
       errorLog: '',
       panel: '',
+      digestLog: '',
       registerLog: '777777777777777777',
     },
     roles: {
@@ -25,6 +26,7 @@ export function baseConfig() {
       demoteOnPointLoss: false,
       leaveRoleId: '444444444444444444',
       weeklyStaffRoleId: '555555555555555555',
+      requirePromotionApproval: false,
     },
     xp: {
       voice: {
@@ -113,15 +115,25 @@ export function baseConfig() {
       weeklyHour: 9,
       weeklyMinute: 0,
     },
-    leave: { enabled: true, minDays: 1, maxDays: 14 },
+    leave: { enabled: true, minDays: 1, maxDays: 14, yearlyQuotaDays: 0 },
     achievements: [],
     weeklyStaff: { enabled: true, day: 1, hour: 0, minute: 5, minPoints: 100, minRegistrations: 0 },
     events: {
       presets: [{ key: 'x15', label: '1.5x', multiplier: 1.5, durationHours: 2 }],
       appliesTo: ['voice', 'message', 'invite', 'register'],
+      recurring: [],
     },
     panel: { enabled: true, refreshIntervalMs: 60000, pageSize: 10 },
     reset: { syncRoles: false },
+    digest: { enabled: true, day: 1, hour: 9, minute: 0 },
+    retention: {
+      enabled: true,
+      hour: 4,
+      minute: 0,
+      voiceSegmentsDays: 180,
+      processedRegistrationsDays: 30,
+      auditLogDays: 365,
+    },
     backup: { enabled: false, dir: './data/backups', retentionCount: 7 },
   };
 }
@@ -162,6 +174,7 @@ export function makeInteraction({ userId = 'admin1', options = {}, user = null }
       getUser: (name) => options.users?.[name] ?? null,
       getInteger: (name) => options.integers?.[name] ?? null,
       getString: (name) => options.strings?.[name] ?? null,
+      getBoolean: (name) => options.booleans?.[name] ?? null,
       getSubcommand: () => options.subcommand ?? null,
     },
     replied: false,

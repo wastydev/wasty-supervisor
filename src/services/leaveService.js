@@ -1,5 +1,5 @@
 ﻿import { ValidationError } from '../core/errors.js';
-import { dayStartMs, dateKey } from '../core/time.js';
+import { dayStartMs, dateKey, zonedParts, wallClockToUtc } from '../core/time.js';
 
 const DAY_MS = 86400000;
 
@@ -46,6 +46,17 @@ export class LeaveService {
       throw new ValidationError('Bu tarih aralığında zaten bekleyen veya onaylı bir izniniz var.');
     }
 
+    // Yıllık kota kontrolü (0 = sınırsız).
+    const quota = cfg.yearlyQuotaDays || 0;
+    if (quota > 0) {
+      const used = this._usedDaysInYear(guildId, userId, startAt);
+      if (used + days > quota) {
+        throw new ValidationError(
+          `Yıllık izin kotanız yetersiz (kalan ${Math.max(0, quota - used)} gün).`,
+        );
+      }
+    }
+
     const info = this.db
       .prepare(
         `INSERT INTO leave_requests
@@ -60,6 +71,40 @@ export class LeaveService {
     return this.db
       .prepare('SELECT * FROM leave_requests WHERE guild_id = ? AND id = ?')
       .get(guildId, requestId);
+  }
+
+  _yearRange(ts) {
+    const year = zonedParts(ts, this.config.timezone).y;
+    const tz = this.config.timezone;
+    return {
+      start: wallClockToUtc(year, 1, 1, 0, 0, 0, tz),
+      end: wallClockToUtc(year + 1, 1, 1, 0, 0, 0, tz),
+    };
+  }
+
+  _usedDaysInYear(guildId, userId, ts) {
+    const { start, end } = this._yearRange(ts);
+    const rows = this.db
+      .prepare(
+        `SELECT start_at, end_at FROM leave_requests
+          WHERE guild_id = ? AND user_id = ? AND status IN ('pending','approved','active')
+            AND start_at < ? AND end_at > ?`,
+      )
+      .all(guildId, userId, end, start);
+    return rows.reduce(
+      (sum, row) => sum + (Math.min(row.end_at, end) - Math.max(row.start_at, start)) / DAY_MS,
+      0,
+    );
+  }
+
+  quotaStatus(guildId, userId, now = Date.now()) {
+    const quota = this.config.leave?.yearlyQuotaDays || 0;
+    const used = this._usedDaysInYear(guildId, userId, now);
+    return {
+      quota,
+      used,
+      remaining: quota > 0 ? Math.max(0, quota - used) : null,
+    };
   }
 
   listPending(guildId) {
@@ -151,7 +196,42 @@ export class LeaveService {
         )
         .run(now, req.id);
     }
-    return { activated: toActivate.length, expired: toExpire.length };
+
+    // Bitişten 24 saat önce tek seferlik hatırlatıcı DM.
+    const reminderWindowEnd = now + 24 * 3600000;
+    const toRemind = this.db
+      .prepare(
+        `SELECT * FROM leave_requests
+          WHERE guild_id = ? AND status = 'active' AND reminder_sent_at IS NULL AND end_at <= ?`,
+      )
+      .all(guildId, reminderWindowEnd);
+    let reminded = 0;
+    for (const req of toRemind) {
+      const prefs = this.services.preferences;
+      const allowed = prefs ? prefs.shouldNotify(guildId, req.user_id, 'leave') : true;
+      if (allowed && this.services.discord?.dm) {
+        const endText = new Date(req.end_at).toLocaleDateString('tr-TR', {
+          timeZone: this.config.timezone,
+        });
+        await this.services.discord.dm(req.user_id, `⏰ İzniniz yakında sona eriyor (${endText}).`);
+      }
+      this.db
+        .prepare('UPDATE leave_requests SET reminder_sent_at = ? WHERE id = ?')
+        .run(now, req.id);
+      reminded += 1;
+    }
+
+    return { activated: toActivate.length, expired: toExpire.length, reminded };
+  }
+
+  listOpen(guildId, limit = 25) {
+    return this.db
+      .prepare(
+        `SELECT * FROM leave_requests
+          WHERE guild_id = ? AND status IN ('pending','approved','active')
+          ORDER BY start_at ASC LIMIT ?`,
+      )
+      .all(guildId, limit);
   }
 
   async _addRole(guildId, userId, roleId) {

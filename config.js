@@ -47,6 +47,7 @@ const config = {
     achievementLog: '', // Rozet/başarım duyuruları
     errorLog: '', // Kritik hata bildirimleri
     panel: '', // Canlı yetkili paneli mesajı
+    digestLog: '', // Haftalık denetim özeti (boşsa weeklyLog kullanılır)
     // Kayıt botunun log attığı kanal ID'si (logParser için, varsayılan aktif).
     registerLog: REGISTER_LOG_CHANNEL_ID,
   },
@@ -70,6 +71,8 @@ const config = {
     leaveRoleId: '',
     // Haftanın yetkilisine verilecek özel rol (boşsa rol verilmez).
     weeklyStaffRoleId: '',
+    // true: otomatik terfi yerine onay kuyruğu (promotionLog kanalına butonlu istek).
+    requirePromotionApproval: false,
   },
 
   // ---------------------------------------------------------------------------
@@ -248,6 +251,8 @@ const config = {
     enabled: true,
     minDays: 1,
     maxDays: 14,
+    // Yıllık izin kotası (gün). 0 = sınırsız.
+    yearlyQuotaDays: 0,
   },
 
   // ---------------------------------------------------------------------------
@@ -285,6 +290,10 @@ const config = {
     ],
     // Etkinlik çarpanının uygulanacağı kategoriler.
     appliesTo: ['voice', 'message', 'invite', 'register'],
+    // Haftalık tekrarlayan etkinlikler: day 0=Pazar..6=Cumartesi, saat yerel saat diliminde.
+    recurring: [
+      // { key: 'hafta-sonu', label: '2x Hafta Sonu', multiplier: 2, day: 6, hour: 0, durationHours: 48 },
+    ],
   },
 
   // ---------------------------------------------------------------------------
@@ -302,6 +311,28 @@ const config = {
   reset: {
     // true: sıfırlanan yetkililerin yönetilen rütbe rolleri en alt kademeye çekilir.
     syncRoles: true,
+  },
+
+  // ---------------------------------------------------------------------------
+  // Haftalık Denetim Özeti (digestLog / weeklyLog kanalına)
+  // ---------------------------------------------------------------------------
+  digest: {
+    enabled: true,
+    day: 1, // 0=Pazar ... 6=Cumartesi
+    hour: 9,
+    minute: 0,
+  },
+
+  // ---------------------------------------------------------------------------
+  // Veri Saklama / Temizlik (günlük job)
+  // ---------------------------------------------------------------------------
+  retention: {
+    enabled: true,
+    hour: 4,
+    minute: 0,
+    voiceSegmentsDays: 180, // kapanmış ses segmentleri
+    processedRegistrationsDays: 30, // işlenmiş harici kayıt staging satırları
+    auditLogDays: 365, // denetim günlüğü (0 = temizleme kapalı)
   },
 
   // ---------------------------------------------------------------------------

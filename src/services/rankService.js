@@ -1,5 +1,6 @@
 ﻿import { ValidationError } from '../core/errors.js';
 import { baseEmbed, field } from '../ui/embeds.js';
+import { button, row as actionRow, SUCCESS, DANGER } from '../ui/components.js';
 
 const DAY_MS = 86400000;
 
@@ -43,12 +44,160 @@ export class RankService {
     const onHold = member.promotion_hold_until && Number(member.promotion_hold_until) > now;
 
     if (target > current && !onHold) {
+      if (this.config.roles.requirePromotionApproval) {
+        return this._requestPromotionApproval(guildId, userId, target, member, now);
+      }
       return this._applyRank(guildId, userId, target, member, now, { reason });
     }
     if (target < current && this.config.roles.demoteOnPointLoss) {
       return this._applyRank(guildId, userId, target, member, now, { reason });
     }
     return { changed: false, from: current, to: current };
+  }
+
+  // Onay kuyruğu açıkken terfiyi uygulamak yerine onay talebi oluşturur.
+  async _requestPromotionApproval(guildId, userId, targetIdx, member, now) {
+    const targetRank = this.rankByIndex(targetIdx);
+    if (!targetRank) return { changed: false };
+    const fromKey = this.rankByIndex(member.rank_index)?.key ?? null;
+
+    let row = this.db
+      .prepare('SELECT * FROM promotions WHERE guild_id = ? AND user_id = ? AND rank_key = ?')
+      .get(guildId, userId, targetRank.key);
+    let shouldAnnounce = false;
+
+    if (!row) {
+      const info = this.db
+        .prepare(
+          `INSERT INTO promotions (guild_id, user_id, rank_key, from_key, status, created_at)
+           VALUES (?, ?, ?, ?, 'pending_approval', ?)`,
+        )
+        .run(guildId, userId, targetRank.key, fromKey, now);
+      if (info.changes > 0) {
+        row = this.db
+          .prepare('SELECT * FROM promotions WHERE guild_id = ? AND user_id = ? AND rank_key = ?')
+          .get(guildId, userId, targetRank.key);
+        shouldAnnounce = true;
+      }
+    } else if (row.status === 'rejected') {
+      this.db
+        .prepare(
+          `UPDATE promotions SET status = 'pending_approval', from_key = ?, created_at = ?,
+             applied_at = NULL WHERE id = ?`,
+        )
+        .run(fromKey, now, row.id);
+      row = this.db.prepare('SELECT * FROM promotions WHERE id = ?').get(row.id);
+      shouldAnnounce = true;
+    }
+
+    if (shouldAnnounce && row) {
+      this.services.audit?.log?.({
+        guildId,
+        type: 'promotion_requested',
+        actorId: null,
+        targetId: userId,
+        details: { rankKey: targetRank.key, promotionId: row.id },
+        now,
+      });
+      await this._announceApprovalRequest(row, targetRank, member);
+    }
+
+    return {
+      changed: false,
+      requested: true,
+      approvalId: row?.id ?? null,
+      to: targetRank.key,
+      from: fromKey,
+    };
+  }
+
+  async _announceApprovalRequest(row, targetRank, member) {
+    const channelId = this.config.channels?.promotionLog;
+    const discord = this.services.discord;
+    if (!channelId || !discord || !discord.sendMessage) return;
+    const fromRank = this.rankByKey(row.from_key);
+    const embed = baseEmbed({
+      variant: 'warning',
+      title: '⏳ Terfi Onayı Bekliyor',
+      description: `<@${row.user_id}> için **${fromRank?.label || 'Yetkisiz'}** → **${targetRank.label}** terfisi onay bekliyor.`,
+      fields: [
+        field('👤 Yetkili', `<@${row.user_id}>`, true),
+        field('🎖️ Hedef Rütbe', targetRank.label, true),
+        field('📊 Puan', String(member.points), true),
+      ],
+      footer: `Talep #${row.id}`,
+    });
+    const components = [
+      actionRow(
+        button(`promo:approve:${row.id}`, '✅ Onayla', SUCCESS),
+        button(`promo:reject:${row.id}`, '❌ Reddet', DANGER),
+      ),
+    ];
+    try {
+      await discord.sendMessage(channelId, { embeds: [embed], components });
+    } catch (err) {
+      this.services.logger?.warn?.('Terfi onay isteği gönderilemedi:', err?.message || err);
+    }
+  }
+
+  async approvePromotion(promotionId, _reviewerId, now = Date.now()) {
+    const row = this.db.prepare('SELECT * FROM promotions WHERE id = ?').get(promotionId);
+    if (!row) throw new ValidationError('Terfi talebi bulunamadı.');
+    if (row.status !== 'pending_approval') {
+      throw new ValidationError('Bu terfi talebi zaten işlenmiş.');
+    }
+    const ranks = this.getRanks();
+    const targetIdx = ranks.findIndex((r) => r.key === row.rank_key);
+    if (targetIdx < 0) throw new ValidationError('Hedef rütbe tanımlı değil.');
+    const member = this.services.xp.getMember(row.guild_id, row.user_id);
+    if (!member) throw new ValidationError('Üye kaydı bulunamadı.');
+
+    // Onay sonrası retry kuyruğuna al; rol işlemi başarısız olursa pending kalır.
+    this.db.prepare("UPDATE promotions SET status = 'pending' WHERE id = ?").run(promotionId);
+    const result = await this._applyRank(row.guild_id, row.user_id, targetIdx, member, now, {
+      reason: 'approval',
+      logPromotion: true,
+    });
+    if (!result.changed) {
+      this.db
+        .prepare(
+          "UPDATE promotions SET status = 'applied', applied_at = COALESCE(applied_at, ?) WHERE id = ?",
+        )
+        .run(now, promotionId);
+    }
+    return result;
+  }
+
+  rejectPromotion(promotionId, _reviewerId, now = Date.now()) {
+    const row = this.db.prepare('SELECT * FROM promotions WHERE id = ?').get(promotionId);
+    if (!row) throw new ValidationError('Terfi talebi bulunamadı.');
+    if (row.status !== 'pending_approval') {
+      throw new ValidationError('Bu terfi talebi zaten işlenmiş.');
+    }
+    this.db
+      .prepare("UPDATE promotions SET status = 'rejected', applied_at = NULL WHERE id = ?")
+      .run(promotionId);
+    return { ...row, status: 'rejected', rejectedAt: now };
+  }
+
+  // Rol/DB değiştirmeden senkron sonucunu önizler (dry-run).
+  previewSync(guildId, userId, { now = Date.now() } = {}) {
+    const member = this.services.xp.getMember(guildId, userId);
+    if (!member) return { changed: false };
+
+    const target = this.targetRankIndex(member.points);
+    const current = member.rank_index;
+    const onHold = member.promotion_hold_until && Number(member.promotion_hold_until) > now;
+    const from = this.rankByIndex(current)?.key ?? null;
+    const to = this.rankByIndex(target)?.key ?? null;
+
+    if (target > current && !onHold) {
+      return { changed: true, direction: 'promote', from, to, fromIndex: current, toIndex: target };
+    }
+    if (target < current && this.config.roles.demoteOnPointLoss) {
+      return { changed: true, direction: 'demote', from, to, fromIndex: current, toIndex: target };
+    }
+    return { changed: false, from, to };
   }
 
   // Pasiflik nedeniyle bir kademe düşür ve terfi bekletmesi uygula.

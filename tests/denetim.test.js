@@ -119,6 +119,25 @@ test('command /denetim: boş tablo ve aralık dışı sayfa güvenli', async () 
   assert.doesNotMatch(embedText(outOfRange.calls.edits[0]), /kayit-6/);
 });
 
+test('command /denetim: csv seçeneği filtrelenmiş kayıtları dosya olarak döner', async () => {
+  const ctx = makeCtx();
+  ctx.services.discord.state.admin.add('admin1');
+  seed(ctx);
+
+  const interaction = makeInteraction({
+    userId: 'admin1',
+    options: { strings: { tur: 'manual_bonus' }, booleans: { csv: true } },
+  });
+  await denetimCmd.execute(interaction, ctx);
+
+  const edit = interaction.calls.edits[0];
+  assert.equal(edit.files.length, 1);
+  assert.equal(edit.files[0].name, 'denetim.csv');
+  assert.ok(edit.files[0].attachment.toString('utf8').includes('manual_bonus'));
+  assert.doesNotMatch(edit.files[0].attachment.toString('utf8'), /manual_penalty/);
+  assert.match(embedOf(edit).footer.text, /CSV/);
+});
+
 test('command /denetim: uzun detaylar güvenli biçimde kısaltılır', async () => {
   const ctx = makeCtx();
   ctx.services.discord.state.admin.add('admin1');

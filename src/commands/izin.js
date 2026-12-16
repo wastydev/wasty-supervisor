@@ -59,6 +59,9 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((s) => s.setName('iptal').setDescription('Bekleyen/aktif izninizi iptal eder'))
   .addSubcommand((s) =>
     s.setName('bekleyen').setDescription('Bekleyen talepleri listeler (Yönetici)'),
+  )
+  .addSubcommand((s) =>
+    s.setName('rapor').setDescription('Açık izinleri ve kota özetini listeler (Yönetici)'),
   );
 
 export async function execute(interaction, ctx) {
@@ -135,15 +138,26 @@ export async function execute(interaction, ctx) {
     const statusLabel =
       { pending: 'Beklemede', approved: 'Onaylandı', active: 'Aktif' }[current.status] ||
       current.status;
+    const statusFields = [
+      field('📅 Başlangıç', formatDay(current.start_at, tz), true),
+      field('📅 Bitiş', formatDay(current.end_at - DAY_MS, tz), true),
+      field('📝 Sebep', current.reason || '—'),
+    ];
+    const quota = ctx.services.leave.quotaStatus(guildId, interaction.user.id) || {};
+    if (quota.quota > 0) {
+      statusFields.push(
+        field(
+          '📊 Yıllık Kota',
+          `${quota.used}/${quota.quota} gün kullanıldı • Kalan ${quota.remaining} gün`,
+          true,
+        ),
+      );
+    }
     const embed = baseEmbed({
       variant: 'info',
       title: '📅 İzin Durumu',
       description: `Durum: **${statusLabel}**`,
-      fields: [
-        field('📅 Başlangıç', formatDay(current.start_at, tz), true),
-        field('📅 Bitiş', formatDay(current.end_at - DAY_MS, tz), true),
-        field('📝 Sebep', current.reason || '—'),
-      ],
+      fields: statusFields,
     });
     return respond(interaction, { embeds: [embed] });
   }
@@ -176,6 +190,30 @@ export async function execute(interaction, ctx) {
       title: '📋 Bekleyen İzinler',
       description: lines,
       footer: `Toplam ${pending.length} talep`,
+    });
+    return respond(interaction, { embeds: [embed] });
+  }
+
+  if (sub === 'rapor') {
+    if (!(await discord.isManager(interaction.user.id))) throw new PermissionError();
+    const open = ctx.services.leave.listOpen(guildId, 25);
+    const labels = { pending: 'Beklemede', approved: 'Onaylandı', active: 'Aktif' };
+    const lines = open.length
+      ? open
+          .map(
+            (r) =>
+              `**#${r.id}** • <@${r.user_id}> • ${labels[r.status] || r.status} • ${formatDay(
+                r.start_at,
+                tz,
+              )} → ${formatDay(r.end_at - DAY_MS, tz)}`,
+          )
+          .join('\n')
+      : 'Açık izin kaydı yok.';
+    const embed = baseEmbed({
+      variant: 'info',
+      title: '📅 İzin Raporu',
+      description: lines,
+      footer: `Toplam ${open.length} kayıt`,
     });
     return respond(interaction, { embeds: [embed] });
   }
