@@ -3,12 +3,15 @@
 Modüler Discord **Yetkili Denetim ve Terfi Botu**. Sesli kanal, mesaj, davet ve kayıt aktivitelerini puanlar; rütbe terfilerini yönetir; günlük/haftalık görevler, seri, izin, başarım, pasiflik radarı, haftanın yetkilisi ve canlı yetkili paneli sunar.
 
 > Node.js **22+** gerekir. Veri katmanı SQLite (`better-sqlite3`) üzerinde WAL modunda çalışır. PM2 için **tek instance / fork modu** zorunludur.
+>
+> **Sürüm:** `1.1.0` — birleşik embed görsel kimliği ve komut/etkileşim stabilizasyonu.
 
 ## İçindekiler
 
 - [Kurulum](#kurulum)
 - [Yapılandırma](#yapılandırma-configjs)
 - [Komutlar](#komutlar)
+- [Görsel Kimlik ve Etkileşim Standardı](#görsel-kimlik-ve-etkileşim-standardı)
 - [Veritabanı ve Mimari](#veritabanı-ve-mimari)
 - [Operasyon](#operasyon)
 
@@ -51,7 +54,7 @@ Testleri çalıştırmak için:
 npm test
 ```
 
-Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (16 test dosyası, 86 test). Kalite kapısı:
+Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (18 test dosyası, 116 test). Kalite kapısı:
 
 ```bash
 npm run lint
@@ -206,9 +209,31 @@ Günlük kontrol `dailyHour`/`dailyMinute`, haftalık minimum puan kontrolü `we
 
 ---
 
+## Görsel Kimlik ve Etkileşim Standardı
+
+Tüm kullanıcı yanıtları ve bildirimler `src/ui/embeds.js` içindeki tek embed fabrikasından üretilir:
+
+- **Marka footer'ı:** Her embed'in footer'ı `Supervisor` markasıyla biter (`Periyot: Günlük • Supervisor` gibi); panelde `Sayfa x/y` kalıbı korunur.
+- **Varyantlar:** `primary`, `accent`, `success`, `warning`, `danger`, `info`, `neutral` renkleri ve `successEmbed` / `errorEmbed` / `warningEmbed` / `infoEmbed` yardımcıları ortak başlık ikonlarıyla kullanılır.
+- **Güvenli alanlar:** Başlık ≤ 256, açıklama ≤ 4096, alan adı ≤ 256, alan değeri ≤ 1024, en fazla 25 alan; uzun değerler `…` ile kısaltılır, boş alan değeri `—` olur.
+- **Kapsam:** `/stat`, `/top`, `/gorev`, `/basarim`, `/izin`, `/puan-ekle`, `/puan-sil`, `/stat-sifirla`, `/yetkili-panel`, `/rutbe-senkron`, canlı panel, izin onay/red butonları, sıfırlama onay/sonuçları ve servis bildirimleri (terfi, başarım, pasiflik raporu, haftanın yetkilisi) aynı dili kullanır.
+
+### Etkileşim ve hata davranışı
+
+- `src/core/respond.js` yanıt akışını tek yerde yönetir: yeni etkileşimde `reply`, deferred etkileşimde `editReply`, yanıtlanmış etkileşimde `followUp`. `ephemeral` varsayılan olarak açıktır.
+- Discord API'sine gidebilecek komutlar (`/puan-ekle`, `/puan-sil`, `/yetkili-panel`, `/rutbe-senkron`, `/izin talep`) önce ephemeral `deferReply` eder; yavaş yanıt "Bu etkileşim başarısız oldu" hatasına düşmez.
+- `AppError` türevi hatalar kullanıcıya uyarı embed'i, beklenmeyen hatalar teknik detay içermeyen hata embed'i olarak döner; hata kanalına da embed gider.
+- Bilinmeyen slash komutu veya tanınmayan buton `customId`'si sessiz kalmaz; ephemeral uyarı embed'i döner.
+- `/izin` takvim tarihlerini doğrular (örn. `31.02.2026` reddedilir); tüm sebep alanları 300 karakterle sınırlıdır.
+- İzin onay/red butonları talep bazlı kilit (`KeyedMutex`) kullanır; eşzamanlı iki tıklamada yalnızca biri işlem uygular.
+- `/stat-sifirla` onayı tek kullanımlıktır; onay ve iptal yalnızca komutu çalıştıran kullanıcıya açıktır.
+- Panel bilinmeyen işlem/presette uyarı döner; `/top` aralık dışı sayfada ilk sayfaya döner; `/rutbe-senkron` tek kullanıcı hatasında diğerlerini sürdürür ve atlanan sayısını raporlar.
+
+---
+
 ## Veritabanı ve Mimari
 
-- `src/core/`: yapılandırma doğrulama, zaman dilimi yardımcıları, logger, hata yönetimi, Discord adapter, zamanlayıcı, mutex.
+- `src/core/`: yapılandırma doğrulama, zaman dilimi yardımcıları, logger, hata yönetimi, etkileşim yanıt yardımcısı (`respond.js`), Discord adapter, zamanlayıcı, mutex.
 - `src/db/`: SQLite bağlantısı ve `migrations/001_init.sql` şeması.
 - `src/services/`: puan defteri, istatistik, rütbe, ses, mesaj, davet, kayıt, görev, izin, başarım, haftanın yetkilisi, pasiflik, panel, sıfırlama, denetim ve aktivite servisleri.
 - `src/ui/`: embed, bileşen, ilerleme çubuğu, panel render ve görünümler.

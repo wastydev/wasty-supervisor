@@ -1,6 +1,6 @@
 {
   "name": "supervisor-bot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Modüler Discord Supervisor Botu - Yetkili terfi, stat takibi ve sunucu yönetim araçları",
   "type": "module",
   "main": "src/index.js",
