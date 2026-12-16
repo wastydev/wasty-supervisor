@@ -142,6 +142,25 @@ export function mergeConfig(base, override) {
   return out;
 }
 
+export function embedOf(payload, index = 0) {
+  const embed = payload?.embeds?.[index];
+  if (!embed) return null;
+  return typeof embed.toJSON === 'function' ? embed.toJSON() : embed;
+}
+
+export function embedText(payload, index = 0) {
+  const embed = embedOf(payload, index);
+  if (!embed) return '';
+  return [
+    embed.title,
+    embed.description,
+    embed.footer?.text,
+    ...(embed.fields || []).flatMap((f) => [f.name, f.value]),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 export function makeFakeDiscord(overrides = {}) {
   const state = {
     staff: new Set(),
