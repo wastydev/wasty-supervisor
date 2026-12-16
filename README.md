@@ -4,7 +4,7 @@ Modüler Discord **Yetkili Denetim ve Terfi Botu**. Sesli kanal, mesaj, davet ve
 
 > Node.js **22+** gerekir. Veri katmanı SQLite (`better-sqlite3`) üzerinde WAL modunda çalışır. PM2 için **tek instance / fork modu** zorunludur.
 >
-> **Sürüm:** `1.1.0` — birleşik embed görsel kimliği ve komut/etkileşim stabilizasyonu.
+> **Sürüm:** `1.2.0` — `/denetim`, `/puan-geri-al`, genişletilmiş yapılandırma doğrulaması ve `/saglik` sağlık raporu.
 
 ## İçindekiler
 
@@ -54,7 +54,7 @@ Testleri çalıştırmak için:
 npm test
 ```
 
-Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (18 test dosyası, 116 test). Kalite kapısı:
+Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (22 test dosyası, 136 test). Kalite kapısı:
 
 ```bash
 npm run lint
@@ -200,12 +200,15 @@ Günlük kontrol `dailyHour`/`dailyMinute`, haftalık minimum puan kontrolü `we
 | `/top [kategori] [donem]` | Genel/ses/mesaj/davet/kayıt sıralaması | Herkes |
 | `/puan-ekle kullanici miktar sebep` | Manuel bonus puan | Admin |
 | `/puan-sil kullanici miktar sebep` | Manuel ceza puanı | Admin |
+| `/puan-geri-al kullanici miktar sebep` | Manuel puanı gerekçeli geri alma (0'da sınırlanır) | Admin |
+| `/denetim [tur] [kullanici] [sayfa]` | Filtreli ve sayfalı denetim günlüğü | Admin |
 | `/stat-sifirla kullanici\|sunucu` | Onaylı veri sıfırlama | Admin |
 | `/gorev` | Günlük/haftalık görevler ve seri durumu | Herkes |
 | `/izin talep\|durum\|iptal\|bekleyen` | İzin yönetimi | Yetkili / Yönetici |
 | `/basarim` | Başarım listesi | Herkes |
 | `/yetkili-panel` | Canlı paneli oluşturur/günceller | Yönetici |
 | `/rutbe-senkron [kullanici]` | Rütbe rollerini puanlara göre eşitler | Admin |
+| `/saglik` | Süreç, DB, scheduler, bekleyen terfi ve harici kuyruk raporu | Admin |
 
 ---
 
@@ -216,12 +219,15 @@ Tüm kullanıcı yanıtları ve bildirimler `src/ui/embeds.js` içindeki tek emb
 - **Marka footer'ı:** Her embed'in footer'ı `Supervisor` markasıyla biter (`Periyot: Günlük • Supervisor` gibi); panelde `Sayfa x/y` kalıbı korunur.
 - **Varyantlar:** `primary`, `accent`, `success`, `warning`, `danger`, `info`, `neutral` renkleri ve `successEmbed` / `errorEmbed` / `warningEmbed` / `infoEmbed` yardımcıları ortak başlık ikonlarıyla kullanılır.
 - **Güvenli alanlar:** Başlık ≤ 256, açıklama ≤ 4096, alan adı ≤ 256, alan değeri ≤ 1024, en fazla 25 alan; uzun değerler `…` ile kısaltılır, boş alan değeri `—` olur.
-- **Kapsam:** `/stat`, `/top`, `/gorev`, `/basarim`, `/izin`, `/puan-ekle`, `/puan-sil`, `/stat-sifirla`, `/yetkili-panel`, `/rutbe-senkron`, canlı panel, izin onay/red butonları, sıfırlama onay/sonuçları ve servis bildirimleri (terfi, başarım, pasiflik raporu, haftanın yetkilisi) aynı dili kullanır.
+- **Kapsam:** `/stat`, `/top`, `/gorev`, `/basarim`, `/izin`, `/puan-ekle`, `/puan-sil`, `/puan-geri-al`, `/denetim`, `/saglik`, `/stat-sifirla`, `/yetkili-panel`, `/rutbe-senkron`, canlı panel, izin onay/red butonları, sıfırlama onay/sonuçları ve servis bildirimleri (terfi, başarım, pasiflik raporu, haftanın yetkilisi) aynı dili kullanır.
 
 ### Etkileşim ve hata davranışı
 
 - `src/core/respond.js` yanıt akışını tek yerde yönetir: yeni etkileşimde `reply`, deferred etkileşimde `editReply`, yanıtlanmış etkileşimde `followUp`. `ephemeral` varsayılan olarak açıktır.
-- Discord API'sine gidebilecek komutlar (`/puan-ekle`, `/puan-sil`, `/yetkili-panel`, `/rutbe-senkron`, `/izin talep`) önce ephemeral `deferReply` eder; yavaş yanıt "Bu etkileşim başarısız oldu" hatasına düşmez.
+- Discord API'sine gidebilecek komutlar (`/puan-ekle`, `/puan-sil`, `/puan-geri-al`, `/denetim`, `/saglik`, `/yetkili-panel`, `/rutbe-senkron`, `/izin talep`) önce ephemeral `deferReply` eder; yavaş yanıt "Bu etkileşim başarısız oldu" hatasına düşmez.
+- `/puan-geri-al` ledger'a `manual_reversal` kategorili negatif ve idempotent kayıt yazar (`refKey` etkileşim bazlıdır); aynı etkileşim tekrar işlenirse puan düşmez. Puan 0'ın altına inmez ve gerçekleşen tutar raporlanır.
+- `/denetim` `audit_log` kayıtlarını tür ve kullanıcı (işlemi yapan veya hedef) filtreleriyle en yeni önce listeler; sayfa aralık dışıysa son sayfaya klamp edilir.
+- Açılışta `validateConfig` yalnızca zorunlu ID'leri değil; `leave` gün sırası, `inactivity` eşik sırası/modu, `quests` şablon sayısı/metrik/anahtarları, `xp` katsayıları, `events.appliesTo`, `panel`, `backup` ve `weeklyStaff` zaman alanlarını da doğrular.
 - `AppError` türevi hatalar kullanıcıya uyarı embed'i, beklenmeyen hatalar teknik detay içermeyen hata embed'i olarak döner; hata kanalına da embed gider.
 - Bilinmeyen slash komutu veya tanınmayan buton `customId`'si sessiz kalmaz; ephemeral uyarı embed'i döner.
 - `/izin` takvim tarihlerini doğrular (örn. `31.02.2026` reddedilir); tüm sebep alanları 300 karakterle sınırlıdır.
