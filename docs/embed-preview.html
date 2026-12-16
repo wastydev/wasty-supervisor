@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervisor — Embed Önizlemesi</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px;
+    background: #1e1f22; color: #dbdee1;
+    font-family: "gg sans", "Segoe UI", Tahoma, sans-serif;
+    font-size: 15px; line-height: 1.45;
+  }
+  .page { max-width: 880px; margin: 0 auto; }
+  header.page-head { margin-bottom: 28px; }
+  header.page-head h1 { margin: 0 0 6px; font-size: 26px; color: #f2f3f5; }
+  header.page-head p { margin: 0; color: #949ba4; font-size: 14px; }
+  .sample { margin-bottom: 26px; }
+  .sample-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .sample-head .index { font-size: 12px; color: #949ba4; font-variant-numeric: tabular-nums; }
+  .sample-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: #f2f3f5; }
+  .sample-head code { font-size: 12px; color: #b5bac1; background: #2b2d31; padding: 2px 8px; border-radius: 4px; }
+  .message { display: flex; gap: 14px; background: #313338; border-radius: 8px; padding: 14px 16px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 40px; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(135deg, #5865f2, #7c5cff); }
+  .body { min-width: 0; flex: 1; }
+  .meta { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .bot { color: #f2f3f5; font-weight: 600; }
+  .badge { background: #5865f2; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; letter-spacing: .02em; }
+  .stamp { color: #949ba4; font-size: 12px; margin-left: 4px; }
+  .embed { background: #2b2d31; border-left: 4px solid #5865f2; border-radius: 4px; padding: 12px 16px 14px; max-width: 560px; margin-top: 4px; }
+  .embed + .embed { margin-top: 8px; }
+  .author { font-size: 13px; color: #f2f3f5; font-weight: 600; margin-bottom: 4px; }
+  .etitle { color: #f2f3f5; font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+  .edesc { color: #dbdee1; font-size: 14px; }
+  .fields { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
+  .field { flex: 1 1 100%; min-width: 0; }
+  .field.inline { flex: 1 1 28%; min-width: 120px; }
+  .fname { color: #f2f3f5; font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+  .fvalue { color: #dbdee1; font-size: 14px; }
+  .footer { color: #949ba4; font-size: 12px; margin-top: 10px; }
+  .embed code { background: #1e1f22; padding: 1px 4px; border-radius: 3px; font-family: Consolas, "Courier New", monospace; font-size: 13px; color: #f2f3f5; }
+  .mention { background: rgba(88, 101, 242, .3); color: #c9cdfb; border-radius: 3px; padding: 0 2px; font-weight: 500; }
+  .time { background: #1e1f22; border-radius: 3px; padding: 0 3px; font-size: 13px; }
+  .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 4px; padding: 8px 14px; font-weight: 600; font-size: 13px; color: #fff; font-family: inherit; }
+  .btn.style-1 { background: #5865f2; }
+  .btn.style-2 { background: #4e5058; }
+  .btn.style-3 { background: #248046; }
+  .btn.style-4 { background: #da373c; }
+  .btn.disabled { opacity: .5; }
+  .eimage { max-width: 100%; border-radius: 4px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-head">
+      <h1>Supervisor — Embed Önizlemesi</h1>
+      <p>22 örnek • Gerçek embed fabrikası/servis çıktısı • Marka footer'ı: Supervisor</p>
+    </header>
+    
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">01</span>
+        <h2>Mevcut /stat (referans)</h2>
+        <code>/stat</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      <div class="author">Ayşe</div>
+      <div class="etitle">📊 Yetkili İstatistikleri</div>
+      
+      <div class="fields"><div class="field inline"><div class="fname">💰 Toplam Puan</div><div class="fvalue"><strong>150</strong></div></div><div class="field inline"><div class="fname">🎖️ Yetki Kademesi</div><div class="fvalue">Yetkili</div></div><div class="field"><div class="fname">⏭️ Sonraki Kademe: Usta</div><div class="fvalue">▰▰▰▱▱▱▱▱▱▱<br>Kalan: <strong>150</strong> puan (100 → 300)</div></div><div class="field"><div class="fname">📈 Kırılım</div><div class="fvalue">🎙️ <strong>Ses:</strong> 0 dk — 0 puan<br>💬 <strong>Mesaj:</strong> 1 adet — 150 puan<br>✉️ <strong>Davet:</strong> 0 geçerli / 0 sahte / 0 ayrılan — 0 puan<br>📝 <strong>Kayıt:</strong> 0 adet — 0 puan<br>🎯 <strong>Görev:</strong> 0 puan<br>🔥 <strong>Seri:</strong> 0 puan<br>🎖️ <strong>Başarım:</strong> 0 puan<br>⚙️ <strong>Manuel:</strong> 0 puan</div></div></div>
+      
+      <div class="footer">Periyot: Tüm Zamanlar • Supervisor</div>
+    </div>
+          <div class="actions"><button class="btn style-2" type="button">Günlük</button><button class="btn style-2" type="button">Haftalık</button><button class="btn style-1" type="button">Tüm Zamanlar</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">02</span>
+        <h2>Puan geçmişi (kategori filtresi)</h2>
+        <code>/puan-gecmis</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">📒 Puan Geçmişi — <span class="mention">@staff1</span></div>
+      <div class="edesc"><strong>#1</strong> • <code>+50</code> • <code>manual_bonus</code> • Hafta sonu etkinliği bonusu • <span class="time">16.12.2026 23:58</span></div>
+      
+      
+      <div class="footer">Sayfa 1/1 • Toplam 1 kayıt • Kategori: manual_bonus • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">03</span>
+        <h2>Kariyer ve terfi geçmişi</h2>
+        <code>/kariyer</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">🧭 Yetkili Kariyeri — <span class="mention">@staff1</span></div>
+      
+      <div class="fields"><div class="field inline"><div class="fname">🎖️ Mevcut Rütbe</div><div class="fvalue">Yetkili</div></div><div class="field inline"><div class="fname">💰 Toplam Puan</div><div class="fvalue"><strong>150</strong></div></div><div class="field"><div class="fname">⏭️ Sonraki Kademe: Usta</div><div class="fvalue">Kalan: <strong>150</strong> puan (100 → 300)</div></div><div class="field inline"><div class="fname">⏳ Terfi Bekletmesi</div><div class="fvalue">Yok</div></div><div class="field"><div class="fname">📜 Terfi Geçmişi</div><div class="fvalue"><strong>mid</strong> (Yetkisiz → mid) • Uygulandı • <span class="time">17.12.2026 02:58</span></div></div></div>
+      
+      <div class="footer">Kariyer Özeti • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">04</span>
+        <h2>Manuel puan geri alma</h2>
+        <code>/puan-geri-al</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#fee75c">
+      
+      <div class="etitle">↩️ Puan Geri Alındı</div>
+      <div class="edesc"><span class="mention">@staff1</span> kullanıcısından <strong>-40</strong> puan geri alındı.</div>
+      
+      
+      <div class="footer">Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">05</span>
+        <h2>Ledger tutarlılık uyarısı</h2>
+        <code>/ledger-dogrula</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#fee75c">
+      
+      <div class="etitle">⚠️ Ledger Uyumsuzluğu</div>
+      <div class="edesc">1 üyede fark bulundu.</div>
+      <div class="fields"><div class="field"><div class="fname">📋 Detaylar</div><div class="fvalue"><span class="mention">@staff1</span> — önbellek: <strong>999</strong> • ledger: <strong>30</strong></div></div></div>
+      
+      <div class="footer">Onarmak için duzelt:true kullanın • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">06</span>
+        <h2>Terfi onay isteği (butonlu)</h2>
+        <code>/yetkili-panel → onay</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#fee75c">
+      
+      <div class="etitle">⏳ Terfi Onayı Bekliyor</div>
+      <div class="edesc"><span class="mention">@staff1</span> için <strong>Yetkisiz</strong> → <strong>Yetkili</strong> terfisi onay bekliyor.</div>
+      <div class="fields"><div class="field inline"><div class="fname">👤 Yetkili</div><div class="fvalue"><span class="mention">@staff1</span></div></div><div class="field inline"><div class="fname">🎖️ Hedef Rütbe</div><div class="fvalue">Yetkili</div></div><div class="field inline"><div class="fname">📊 Puan</div><div class="fvalue">150</div></div></div>
+      
+      <div class="footer">Talep #1 • Supervisor</div>
+    </div>
+          <div class="actions"><button class="btn style-3" type="button">✅ Onayla</button><button class="btn style-4" type="button">❌ Reddet</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">07</span>
+        <h2>Terfi onaylandı</h2>
+        <code>promo:approve</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#57f287">
+      
+      <div class="etitle">✅ Terfi Onaylandı</div>
+      <div class="edesc"><span class="mention">@staff1</span> için <strong>mid</strong> terfisi onaylandı.</div>
+      
+      
+      <div class="footer">Talep #1 • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">08</span>
+        <h2>Denetim günlüğü</h2>
+        <code>/denetim</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">📜 Denetim Günlüğü</div>
+      <div class="edesc"><strong>#3</strong> • <code>season_closed</code> • <span class="mention">@admin1</span> • <span class="time">17.12.2026 02:48</span><br>{&quot;label&quot;:&quot;2026-Aralik&quot;,&quot;entries&quot;:8}<br><strong>#2</strong> • <code>promotion_approved</code> • <span class="mention">@manager1</span> → <span class="mention">@staff1</span> • <span class="time">17.12.2026 01:58</span><br>{&quot;rankKey&quot;:&quot;mid&quot;}<br><strong>#1</strong> • <code>manual_bonus</code> • <span class="mention">@admin1</span> → <span class="mention">@staff1</span> • <span class="time">17.12.2026 00:58</span><br>{&quot;amount&quot;:40,&quot;reason&quot;:&quot;Etkinlik bonusu&quot;}</div>
+      
+      
+      <div class="footer">Sayfa 1/1 • Toplam 3 kayıt • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">09</span>
+        <h2>Kayıt entegrasyon durumu</h2>
+        <code>/kayit-durum</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">📡 Kayıt Durumu</div>
+      
+      <div class="fields"><div class="field inline"><div class="fname">📥 Harici Kuyruk</div><div class="fvalue">İşlenmemiş: 1 • İşlenmiş: 0</div></div><div class="field"><div class="fname">🚫 Reddedilenler</div><div class="fvalue">2 kayıt<br>not_staff: 1<br>duplicate: 1</div></div><div class="field"><div class="fname">📝 Son Kayıtlar</div><div class="fvalue"><strong>#1</strong> • <span class="mention">@111111111111111111</span> → <span class="mention">@222222222222222222</span> • <code>log</code> • <span class="time">17.12.2026 02:58</span></div></div><div class="field inline"><div class="fname">📊 Kaynak Dağılımı</div><div class="fvalue">log: 1</div></div></div>
+      
+      <div class="footer">Kayıt entegrasyonu • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">10</span>
+        <h2>Sezon arşivleme</h2>
+        <code>/sezon kapat</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#57f287">
+      
+      <div class="etitle">🏁 Sezon Arşivlendi</div>
+      <div class="edesc"><strong>2026-Aralik</strong> sezonu kapatıldı ve 2 yetkili arşivlendi.</div>
+      <div class="fields"><div class="field"><div class="fname">🥇 İlk 3</div><div class="fvalue">1. <span class="mention">@staff1</span> — <strong>300</strong> puan<br>2. <span class="mention">@staff2</span> — <strong>100</strong> puan</div></div><div class="field inline"><div class="fname">📅 Sezon Anahtarı</div><div class="fvalue">2026-12-17</div></div></div>
+      
+      <div class="footer">Sezon: 2026-Aralik • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">11</span>
+        <h2>Sezon sıralaması</h2>
+        <code>/sezon goster</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">🏆 Sezon Sıralaması — 2026-Aralik</div>
+      <div class="edesc">1. <span class="mention">@staff1</span> — <strong>300</strong> puan<br>2. <span class="mention">@staff2</span> — <strong>100</strong> puan</div>
+      
+      
+      <div class="footer">Sezon: 2026-Aralik • Toplam 2 kayıt • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">12</span>
+        <h2>Takım hedefi başlatıldı</h2>
+        <code>/takim-gorevi baslat</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#57f287">
+      
+      <div class="etitle">🎯 Takım Hedefi Başlatıldı</div>
+      <div class="edesc">Bu haftanın takım hedefi <strong>Mesaj — 5</strong> olarak belirlendi.</div>
+      <div class="fields"><div class="field inline"><div class="fname">🎁 Ödül</div><div class="fvalue">+50 puan / yetkili</div></div><div class="field inline"><div class="fname">📅 Hafta</div><div class="fvalue">2026-12-14</div></div></div>
+      
+      <div class="footer">Takım Hedefi • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">13</span>
+        <h2>Takım hedefi ilerlemesi</h2>
+        <code>/takim-gorevi durum</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#7c5cff">
+      
+      <div class="etitle">🎯 Takım Hedefi</div>
+      <div class="edesc">▰▰▰▰▱▱▱▱▱▱</div>
+      <div class="fields"><div class="field"><div class="fname">🎯 Hedef</div><div class="fvalue">Mesaj — <strong>2 / 5</strong></div></div><div class="field inline"><div class="fname">📈 İlerleme</div><div class="fvalue">%40</div></div><div class="field inline"><div class="fname">🎁 Ödül</div><div class="fvalue">+50 puan / yetkili</div></div></div>
+      
+      <div class="footer">Hafta: 2026-12-14 • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">14</span>
+        <h2>Takım hedefi tamamlandı duyurusu</h2>
+        <code>teamGoal.evaluate</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#57f287">
+      
+      <div class="etitle">🎉 Takım Hedefi Tamamlandı</div>
+      <div class="edesc"><strong>Mesaj</strong> hedefi <strong>5</strong> tamamlandı!</div>
+      <div class="fields"><div class="field inline"><div class="fname">👥 Yetkili</div><div class="fvalue">2</div></div><div class="field inline"><div class="fname">🎁 Ödül Alan</div><div class="fvalue">2</div></div><div class="field inline"><div class="fname">💰 Ödül</div><div class="fvalue">+50 puan / yetkili</div></div></div>
+      
+      <div class="footer">Hafta: 2026-12-14 • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">15</span>
+        <h2>Haftalık denetim özeti</h2>
+        <code>digest.run</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#7c5cff">
+      
+      <div class="etitle">📊 Haftalık Denetim Özeti</div>
+      <div class="edesc"><strong>2026-12-07</strong> haftası • 2 yetkili</div>
+      <div class="fields"><div class="field"><div class="fname">🏆 En Çok Yükselenler</div><div class="fvalue">🥇 <span class="mention">@staff1</span> — <strong>200</strong> puan<br>🥈 <span class="mention">@staff2</span> — <strong>50</strong> puan</div></div><div class="field inline"><div class="fname">📌 Terfiler</div><div class="fvalue">Onay/bekleyen: <strong>1</strong> • Bu hafta uygulanan: <strong>1</strong></div></div><div class="field inline"><div class="fname">🎯 Görevler</div><div class="fvalue">Tamamlanan: <strong>0</strong></div></div><div class="field"><div class="fname">⚠️ Haftalık Hedef Altı</div><div class="fvalue"><span class="mention">@staff2</span> — 50 puan</div></div></div>
+      
+      <div class="footer">Hafta: 2026-12-07 • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">16</span>
+        <h2>Tekrarlayan etkinlik başlangıcı</h2>
+        <code>event.runRecurring</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#7c5cff">
+      
+      <div class="etitle">🎉 Etkinlik Başladı</div>
+      <div class="edesc"><strong>2x Hafta Sonu</strong> etkinliği başladı! Çarpan: <strong>2x</strong></div>
+      <div class="fields"><div class="field inline"><div class="fname">⏳ Bitiş</div><div class="fvalue"><span class="time">21.12.2026 00:00</span></div></div></div>
+      
+      <div class="footer">Tekrarlayan etkinlik • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">17</span>
+        <h2>İzin raporu</h2>
+        <code>/izin rapor</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">📅 İzin Raporu</div>
+      <div class="edesc"><strong>#1</strong> • <span class="mention">@staff1</span> • Beklemede • 18.12.2026 → 19.12.2026<br><strong>#2</strong> • <span class="mention">@staff2</span> • Beklemede • 22.12.2026 → 23.12.2026</div>
+      
+      
+      <div class="footer">Toplam 2 kayıt • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">18</span>
+        <h2>Düzeltme talebi (butonlu)</h2>
+        <code>/puan-itiraz</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#fee75c">
+      
+      <div class="etitle">🛠️ Düzeltme Talebi</div>
+      <div class="edesc"><span class="mention">@staff1</span> <strong>#1</strong> numaralı <strong>+100</strong> puan hareketi için düzeltme istiyor.</div>
+      <div class="fields"><div class="field"><div class="fname">📝 Sebep</div><div class="fvalue">Bu bonusu ben almadım</div></div><div class="field inline"><div class="fname">📒 Hareket</div><div class="fvalue"><code>manual_bonus</code> • Yanlışlıkla verilen bonus</div></div></div>
+      
+      <div class="footer">Talep #1 • Supervisor</div>
+    </div>
+          <div class="actions"><button class="btn style-3" type="button">✅ Onayla</button><button class="btn style-4" type="button">❌ Reddet</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">19</span>
+        <h2>Düzeltme onaylandı</h2>
+        <code>corr:approve</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#57f287">
+      
+      <div class="etitle">✅ Düzeltme Onaylandı</div>
+      <div class="edesc"><span class="mention">@staff1</span> için <strong>#1</strong> talebi onaylandı; <strong>-100</strong> puan geri alındı.</div>
+      
+      
+      <div class="footer">Talep #1 • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">20</span>
+        <h2>Bildirim tercihleri</h2>
+        <code>/bildirim durum</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">🔔 Bildirim Tercihleri</div>
+      <div class="edesc"><code>/bildirim ayarla</code> ile tercihlerinizi değiştirebilirsiniz.</div>
+      <div class="fields"><div class="field inline"><div class="fname">📉 Pasiflik DM</div><div class="fvalue"><strong>Açık</strong></div></div><div class="field inline"><div class="fname">📅 İzin Hatırlatıcı</div><div class="fvalue"><strong>Açık</strong></div></div></div>
+      
+      <div class="footer">İsteyen: Admin • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">21</span>
+        <h2>Rütbe senkronu deneme modu</h2>
+        <code>/rutbe-senkron deneme:true</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">🧪 Rütbe Senkronu (Deneme Modu)</div>
+      <div class="edesc">Deneme modu: 1 yetkili kontrol edildi, 1 değişiklik olurdu.</div>
+      <div class="fields"><div class="field"><div class="fname">📋 Değişiklikler</div><div class="fvalue"><span class="mention">@staff1</span>: Yetkisiz → <strong>mid</strong> (terfi)</div></div></div>
+      
+      <div class="footer">Deneme modu — hiçbir rol değiştirilmedi • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+
+    <section class="sample">
+      <div class="sample-head">
+        <span class="index">22</span>
+        <h2>Sağlık raporu</h2>
+        <code>/saglik</code>
+      </div>
+      <div class="message">
+        <div class="avatar">S</div>
+        <div class="body">
+          <div class="meta"><span class="bot">Supervisor</span><span class="badge">BOT</span><span class="stamp">bugün 12:00</span></div>
+          
+    <div class="embed" style="border-left-color:#5865f2">
+      
+      <div class="etitle">🩺 Supervisor Sağlık Raporu</div>
+      
+      <div class="fields"><div class="field"><div class="fname">⏱️ Süreç</div><div class="fvalue">Çalışma: 0sn • RAM: 97 MB • Node v24.22.1</div></div><div class="field"><div class="fname">💾 Veritabanı</div><div class="fvalue">Boyut: 212 KB • WAL: memory • SQLite 3.53.2 • Migration: 2</div></div><div class="field"><div class="fname">⏳ Zamanlayıcı</div><div class="fvalue">Henüz çalışmadı (kayıt yok).</div></div><div class="field"><div class="fname">📌 Terfiler</div><div class="fvalue">Bekleyen: 0</div></div><div class="field"><div class="fname">📥 Harici Kayıt Kuyruğu</div><div class="fvalue">İşlenmemiş: 0 • Reddedilen: 0</div></div></div>
+      
+      <div class="footer">Sağlık Raporu • Supervisor</div>
+    </div>
+          
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
