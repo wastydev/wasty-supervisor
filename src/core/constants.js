@@ -9,6 +9,7 @@ export const CATEGORIES = {
   REGISTER: 'register',
   MANUAL_BONUS: 'manual_bonus',
   MANUAL_PENALTY: 'manual_penalty',
+  MANUAL_REVERSAL: 'manual_reversal',
   QUEST: 'quest',
   STREAK: 'streak',
   ACHIEVEMENT: 'achievement',

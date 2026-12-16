@@ -142,6 +142,57 @@ export function mergeConfig(base, override) {
   return out;
 }
 
+let interactionSeq = 0;
+
+// Yeni komut testleri için kayıt tutan sahte etkileşim.
+export function makeInteraction({ userId = 'admin1', options = {}, user = null } = {}) {
+  interactionSeq += 1;
+  const calls = { replies: [], updates: [], defers: [], edits: [], follows: [] };
+  const interaction = {
+    id: `interaction-${interactionSeq}`,
+    user: user || {
+      id: userId,
+      username: 'Admin',
+      displayName: 'Admin',
+      displayAvatarURL: () => null,
+    },
+    guild: { members: { cache: new Map() } },
+    client: { users: { cache: new Map() } },
+    options: {
+      getUser: (name) => options.users?.[name] ?? null,
+      getInteger: (name) => options.integers?.[name] ?? null,
+      getString: (name) => options.strings?.[name] ?? null,
+      getSubcommand: () => options.subcommand ?? null,
+    },
+    replied: false,
+    deferred: false,
+    async reply(payload) {
+      this.replied = true;
+      calls.replies.push(payload);
+      return payload;
+    },
+    async update(payload) {
+      calls.updates.push(payload);
+      return payload;
+    },
+    async deferReply(payload) {
+      this.deferred = true;
+      calls.defers.push(payload);
+      return payload;
+    },
+    async editReply(payload) {
+      calls.edits.push(payload);
+      return payload;
+    },
+    async followUp(payload) {
+      calls.follows.push(payload);
+      return payload;
+    },
+    calls,
+  };
+  return interaction;
+}
+
 export function embedOf(payload, index = 0) {
   const embed = payload?.embeds?.[index];
   if (!embed) return null;
