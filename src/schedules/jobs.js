@@ -46,6 +46,7 @@ export function registerJobs(scheduler, ctx) {
   });
   scheduler.interval(60000, async (now) => {
     services.event.runTick(now);
+    await services.event.runRecurring?.(now);
   });
   scheduler.interval(60000, async (now) => {
     await services.leave.runTick(guildId, now);
@@ -88,6 +89,34 @@ export function registerJobs(scheduler, ctx) {
         run: weeklyRun,
       });
     }
+  }
+
+  // --- Veri saklama / temizlik ---
+  const retention = config.retention;
+  if (retention?.enabled) {
+    const expr = cronExpr(retention.minute, retention.hour);
+    const key = (now) => `retention:${dateKey(now, tz)}`;
+    const run = async (now) => services.retention.run(guildId, now);
+    scheduler.cron(expr, { timezone: tz, key }, run);
+    scheduler.catchUp({
+      key,
+      due: (now) => dueDaily(now, tz, retention.hour, retention.minute),
+      run,
+    });
+  }
+
+  // --- Haftalık denetim özeti ---
+  const digest = config.digest;
+  if (digest?.enabled) {
+    const expr = cronExpr(digest.minute, digest.hour, digest.day);
+    const key = (now) => `digest:${weekKey(now, tz)}`;
+    const run = async (now) => services.digest.run(guildId, now);
+    scheduler.cron(expr, { timezone: tz, key }, run);
+    scheduler.catchUp({
+      key,
+      due: (now) => dueWeekly(now, tz, digest.day, digest.hour, digest.minute),
+      run,
+    });
   }
 
   // --- Haftanın yetkilisi ---

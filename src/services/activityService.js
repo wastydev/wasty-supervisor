@@ -18,6 +18,12 @@ export class ActivityService {
     }
 
     try {
+      result.teamGoal = this.services.teamGoal ? await this.services.teamGoal.evaluate(now) : null;
+    } catch (err) {
+      this.services.logger?.error?.('Takım hedefi değerlendirme hatası:', err);
+    }
+
+    try {
       result.achievements = await this.services.achievement.evaluate(guildId, userId, now);
     } catch (err) {
       this.services.logger?.error?.('Başarım değerlendirme hatası:', err);

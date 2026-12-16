@@ -108,10 +108,70 @@ export class XpService {
     })();
   }
 
+  // Kullanıcının puan defteri hareketleri (sayfalı, isteğe bağlı kategori filtresi).
+  ledgerHistory({ guildId, userId, category = null, page = 1, limit = 8 }) {
+    const safeLimit = Math.max(1, limit);
+    const where = ['guild_id = ?', 'user_id = ?'];
+    const params = [guildId, userId];
+    if (category) {
+      where.push('category = ?');
+      params.push(category);
+    }
+    const whereSql = where.join(' AND ');
+    const total = this.db
+      .prepare(`SELECT COUNT(*) AS count FROM xp_ledger WHERE ${whereSql}`)
+      .get(...params).count;
+    const pages = Math.max(1, Math.ceil(total / safeLimit));
+    const safePage = Math.min(Math.max(1, page), pages);
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM xp_ledger WHERE ${whereSql}
+         ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      )
+      .all(...params, safeLimit, (safePage - 1) * safeLimit);
+    return { rows, total, pages, page: safePage };
+  }
+
+  // Önbellek puanları (members.points) ile ledger toplamı arasındaki farklar.
+  verifyTotals(guildId) {
+    const rows = this.db
+      .prepare(
+        `SELECT m.user_id, m.points AS cached, COALESCE(SUM(l.amount), 0) AS ledger
+           FROM members m
+           LEFT JOIN xp_ledger l ON l.guild_id = m.guild_id AND l.user_id = m.user_id
+          WHERE m.guild_id = ?
+          GROUP BY m.user_id`,
+      )
+      .all(guildId);
+    return rows
+      .filter((r) => r.cached !== r.ledger)
+      .map((r) => ({
+        userId: r.user_id,
+        cached: r.cached,
+        ledger: r.ledger,
+        diff: r.cached - r.ledger,
+      }));
+  }
+
   // Ledger toplamından üye puanlarını yeniden inşa eder (bakım/test için).
-  rebuildTotals() {
+  // guildId verilirse yalnızca o sunucuyu onarır.
+  rebuildTotals(guildId = null) {
     const self = this;
     return this.db.transaction(() => {
+      if (guildId) {
+        self.db.prepare('UPDATE members SET points = 0 WHERE guild_id = ?').run(guildId);
+        const rows = self.db
+          .prepare(
+            'SELECT user_id, SUM(amount) AS total FROM xp_ledger WHERE guild_id = ? GROUP BY user_id',
+          )
+          .all(guildId);
+        const stmt = self.db.prepare(
+          'UPDATE members SET points = ? WHERE guild_id = ? AND user_id = ?',
+        );
+        for (const r of rows) stmt.run(r.total, guildId, r.user_id);
+        return rows.length;
+      }
+
       self.db.prepare('UPDATE members SET points = 0').run();
       const rows = self.db
         .prepare(

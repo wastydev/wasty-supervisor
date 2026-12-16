@@ -68,7 +68,7 @@ export class InactivityService {
           await this.services.rank.demote(guildId, userId, { now });
         }
         if (cfg.mode === 'warn' || cfg.mode === 'demote') {
-          await this._dm(userId, stage, inactiveDays);
+          await this._dm(guildId, userId, stage, inactiveDays);
         }
       } catch (err) {
         this.services.logger?.error?.(`Pasiflik aksiyonu uygulanamadı (${userId}):`, err);
@@ -106,7 +106,7 @@ export class InactivityService {
       actions.push({ userId, stage: 'weekly', weeklyPoints });
       if (cfg.mode === 'warn' || cfg.mode === 'demote') {
         try {
-          await this._dm(userId, 'weekly', weeklyPoints);
+          await this._dm(guildId, userId, 'weekly', weeklyPoints);
         } catch (err) {
           this.services.logger?.error?.(`Haftalık pasiflik DM hatası (${userId}):`, err);
         }
@@ -132,7 +132,9 @@ export class InactivityService {
     return true;
   }
 
-  async _dm(userId, stage, value) {
+  async _dm(guildId, userId, stage, value) {
+    const prefs = this.services.preferences;
+    if (prefs && !prefs.shouldNotify(guildId, userId, 'inactivity')) return;
     const discord = this.services.discord;
     if (!discord || !discord.dm) return;
     const msg =

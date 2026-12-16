@@ -130,6 +130,50 @@ export function validateConfig(config) {
     }
   }
 
+  // Tekrarlayan etkinlik takvimi.
+  const recurringKeys = new Set();
+  (config.events?.recurring || []).forEach((entry, index) => {
+    const label = `config.events.recurring[${index}]`;
+    if (!entry?.key || recurringKeys.has(entry.key)) {
+      err(`${label} için anahtar boş veya tekil değil: "${entry?.key}"`);
+    }
+    if (entry?.key) recurringKeys.add(entry.key);
+    if (!isNumber(entry?.multiplier) || entry.multiplier < 1 || entry.multiplier > 10) {
+      err(`${label}.multiplier 1-10 aralığında olmalı.`);
+    }
+    if (!inRange(entry?.day, 0, 6)) {
+      err(`${label}.day 0-6 aralığında olmalı.`);
+    }
+    if (!inRange(entry?.hour, 0, 23)) {
+      err(`${label}.hour 0-23 aralığında olmalı.`);
+    }
+    if (!isNumber(entry?.durationHours) || entry.durationHours <= 0) {
+      err(`${label}.durationHours 0'dan büyük olmalı.`);
+    }
+  });
+
+  // Haftalık denetim özeti.
+  const digest = config.digest;
+  if (digest) {
+    if (!inRange(digest.day, 0, 6)) err('config.digest.day 0-6 aralığında olmalı.');
+    if (!inRange(digest.hour, 0, 23)) err('config.digest.hour 0-23 aralığında olmalı.');
+    if (!inRange(digest.minute, 0, 59)) err('config.digest.minute 0-59 aralığında olmalı.');
+  }
+
+  // Veri saklama süreleri.
+  const retention = config.retention;
+  if (retention) {
+    if (!inRange(retention.hour, 0, 23)) err('config.retention.hour 0-23 aralığında olmalı.');
+    if (!inRange(retention.minute, 0, 59)) {
+      err('config.retention.minute 0-59 aralığında olmalı.');
+    }
+    for (const key of ['voiceSegmentsDays', 'processedRegistrationsDays', 'auditLogDays']) {
+      if (!Number.isInteger(retention[key]) || retention[key] < 0) {
+        err(`config.retention.${key} negatif olmayan bir tam sayı olmalı.`);
+      }
+    }
+  }
+
   // İzin gün aralığı.
   const leave = config.leave || {};
   if (leave.enabled) {
@@ -145,6 +189,12 @@ export function validateConfig(config) {
       leave.minDays > leave.maxDays
     ) {
       err('config.leave.minDays, maxDays değerinden büyük olamaz.');
+    }
+    if (
+      leave.yearlyQuotaDays !== undefined &&
+      (!Number.isInteger(leave.yearlyQuotaDays) || leave.yearlyQuotaDays < 0)
+    ) {
+      err('config.leave.yearlyQuotaDays negatif olamaz.');
     }
   }
 

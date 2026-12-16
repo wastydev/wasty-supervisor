@@ -11,6 +11,7 @@ export class Logger {
   constructor(options = {}) {
     this.level = parseLevel(options.level || process.env.LOG_LEVEL);
     this.threshold = LEVELS[this.level];
+    this.format = String(options.format || process.env.LOG_FORMAT || 'text').toLowerCase();
   }
 
   _write(level, args) {
@@ -19,7 +20,10 @@ export class Logger {
     const parts = args.map((a) =>
       a instanceof Error ? a.stack || a.message : typeof a === 'string' ? a : safeStringify(a),
     );
-    const line = `[${ts}] [${level.toUpperCase()}] ${parts.join(' ')}`;
+    const line =
+      this.format === 'json'
+        ? JSON.stringify({ time: ts, level, message: parts.join(' ') })
+        : `[${ts}] [${level.toUpperCase()}] ${parts.join(' ')}`;
     if (level === 'error') {
       console.error(line);
     } else if (level === 'warn') {

@@ -117,6 +117,41 @@ test('validateConfig: etkinlik, panel, yedek ve haftalık yetkili alanları', ()
   assert.ok(hasError(weeklyHour, /config\.weeklyStaff\.hour/));
 });
 
+test('validateConfig: ops ayarları (izin kotası, tekrarlayan etkinlik, digest, retention)', () => {
+  const quota = mergeConfig(baseConfig(), { leave: { yearlyQuotaDays: -1 } });
+  assert.ok(hasError(quota, /yearlyQuotaDays/));
+
+  const recurringMultiplier = mergeConfig(baseConfig(), {
+    events: {
+      recurring: [{ key: 'r1', label: 'x', multiplier: 11, day: 6, hour: 12, durationHours: 24 }],
+    },
+  });
+  assert.ok(hasError(recurringMultiplier, /recurring/));
+
+  const recurringDay = mergeConfig(baseConfig(), {
+    events: {
+      recurring: [{ key: 'r1', label: 'x', multiplier: 2, day: 9, hour: 12, durationHours: 24 }],
+    },
+  });
+  assert.ok(hasError(recurringDay, /recurring/));
+
+  const recurringDup = mergeConfig(baseConfig(), {
+    events: {
+      recurring: [
+        { key: 'r1', label: 'x', multiplier: 2, day: 6, hour: 12, durationHours: 24 },
+        { key: 'r1', label: 'y', multiplier: 2, day: 0, hour: 12, durationHours: 12 },
+      ],
+    },
+  });
+  assert.ok(hasError(recurringDup, /recurring/));
+
+  const digestHour = mergeConfig(baseConfig(), { digest: { hour: 24 } });
+  assert.ok(hasError(digestHour, /config\.digest\.hour/));
+
+  const retention = mergeConfig(baseConfig(), { retention: { auditLogDays: -5 } });
+  assert.ok(hasError(retention, /auditLogDays/));
+});
+
 test('validateConfig: geçerli özelleştirmeler hata üretmez', () => {
   const valid = mergeConfig(baseConfig(), {
     inactivity: { mode: 'warn', warnAfterDays: 2, criticalAfterDays: 5 },

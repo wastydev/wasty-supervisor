@@ -37,7 +37,10 @@ test('command /saglik: admin boş tablolarda güvenli rapor alır', async () => 
   }
 
   const text = embedText(interaction.calls.edits[0]);
-  assert.match(text, /Migration: 1/);
+  const migrationCount = ctx.services.db
+    .prepare('SELECT COUNT(*) AS count FROM schema_migrations')
+    .get().count;
+  assert.ok(text.includes(`Migration: ${migrationCount}`));
   assert.match(text, /kayıt yok/);
   assert.match(text, /Bekleyen: 0/);
   assert.match(text, /İşlenmemiş: 0 • Reddedilen: 0/);

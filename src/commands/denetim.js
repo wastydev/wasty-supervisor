@@ -1,7 +1,27 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { SlashCommandBuilder, AttachmentBuilder } from 'discord.js';
 import { PermissionError } from '../core/errors.js';
 import { baseEmbed, truncate } from '../ui/embeds.js';
 import { deferEphemeral } from '../core/respond.js';
+import { toCsv } from '../core/csv.js';
+
+/**
+ * Denetim kayıtlarını CSV metnine dönüştürür.
+ * @param {object[]} rows
+ * @returns {string}
+ */
+export function buildAuditCsv(rows) {
+  return toCsv(
+    ['id', 'created_at', 'type', 'actor_id', 'target_id', 'details'],
+    rows.map((row) => [
+      row.id,
+      new Date(row.created_at).toISOString(),
+      row.type,
+      row.actor_id ?? '',
+      row.target_id ?? '',
+      row.details ?? '',
+    ]),
+  );
+}
 
 const PAGE_SIZE = 5;
 
@@ -12,6 +32,14 @@ const TYPE_CHOICES = [
   { name: 'Kullanıcı Sıfırlama', value: 'reset_user' },
   { name: 'Sunucu Sıfırlama', value: 'reset_guild' },
   { name: 'Harici Kayıt Reddi', value: 'external_registration_rejected' },
+  { name: 'Terfi Talebi', value: 'promotion_requested' },
+  { name: 'Terfi Onayı', value: 'promotion_approved' },
+  { name: 'Terfi Reddi', value: 'promotion_rejected' },
+  { name: 'Düzeltme Talebi', value: 'correction_requested' },
+  { name: 'Düzeltme Onayı', value: 'correction_approved' },
+  { name: 'Düzeltme Reddi', value: 'correction_rejected' },
+  { name: 'Sezon Kapatma', value: 'season_closed' },
+  { name: 'Ledger Onarımı', value: 'ledger_repair' },
 ];
 
 export const data = new SlashCommandBuilder()
@@ -32,6 +60,9 @@ export const data = new SlashCommandBuilder()
   )
   .addIntegerOption((o) =>
     o.setName('sayfa').setDescription('Sayfa').setMinValue(1).setRequired(false),
+  )
+  .addBooleanOption((o) =>
+    o.setName('csv').setDescription('Kayıtları CSV dosyası olarak indir').setRequired(false),
   );
 
 export async function execute(interaction, ctx) {
@@ -43,8 +74,24 @@ export async function execute(interaction, ctx) {
   const user = interaction.options.getUser('kullanici');
   const userId = user?.id ?? null;
   const requestedPage = interaction.options.getInteger('sayfa') || 1;
+  const asCsv = interaction.options.getBoolean?.('csv') ?? false;
 
   await deferEphemeral(interaction);
+
+  if (asCsv) {
+    const { rows } = ctx.services.audit.list({ guildId, type, userId, limit: 1000, offset: 0 });
+    const file = new AttachmentBuilder(Buffer.from(buildAuditCsv(rows), 'utf8'), {
+      name: 'denetim.csv',
+    });
+    const embed = baseEmbed({
+      variant: 'info',
+      title: '📜 Denetim Günlüğü (CSV)',
+      description: `${rows.length} kayıt dışa aktarıldı.`,
+      footer: 'CSV dışa aktarma',
+    });
+    await interaction.editReply({ embeds: [embed], files: [file] });
+    return;
+  }
 
   const first = ctx.services.audit.list({
     guildId,
