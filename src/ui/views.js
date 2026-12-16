@@ -1,9 +1,8 @@
-﻿import { EmbedBuilder } from 'discord.js';
-import { periodRange, dateKey, weekKey } from '../core/time.js';
+﻿import { periodRange, dateKey, weekKey } from '../core/time.js';
 import { LEADERBOARD_CATEGORIES, PERIODS } from '../core/constants.js';
 import { makeProgressBar } from './progressBar.js';
 import { button, row, SECONDARY, PRIMARY } from './components.js';
-import { COLORS } from './embeds.js';
+import { baseEmbed, field } from './embeds.js';
 
 const CATEGORY_LABEL = Object.fromEntries(LEADERBOARD_CATEGORIES.map((c) => [c.value, c.label]));
 const PERIOD_LABEL = { daily: 'Günlük', weekly: 'Haftalık', all: 'Tüm Zamanlar' };
@@ -38,12 +37,6 @@ export async function renderStat(ctx, target, period = PERIODS.ALL) {
   const regCount = services.stats.registerCount(guildId, userId, start, end);
   const invite = services.stats.inviteCounts(guildId, userId);
 
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.primary)
-    .setTitle('📊 Yetkili İstatistikleri')
-    .setFooter({ text: `Periyot: ${_fmtPeriod(safePeriod)}` })
-    .setTimestamp(new Date(now));
-
   let avatarUrl;
   try {
     avatarUrl = typeof target.displayAvatarURL === 'function' ? target.displayAvatarURL() : null;
@@ -52,12 +45,13 @@ export async function renderStat(ctx, target, period = PERIODS.ALL) {
   }
   const author = { name: target.displayName || target.username || 'Yetkili' };
   if (avatarUrl) author.iconURL = avatarUrl;
-  embed.setAuthor(author);
 
-  embed.addFields({ name: 'Toplam Puan', value: `**${total}**`, inline: true });
+  const fields = [
+    field('💰 Toplam Puan', `**${total}**`, true),
+    field('🎖️ Yetki Kademesi', currentRank ? currentRank.label : '—', true),
+  ];
 
   if (currentRank) {
-    embed.addFields({ name: 'Yetki Kademesi', value: currentRank.label, inline: true });
     const nextIdx = currentIdx + 1;
     if (nextIdx < ranks.length) {
       const nextRank = ranks[nextIdx];
@@ -66,30 +60,39 @@ export async function renderStat(ctx, target, period = PERIODS.ALL) {
       const progress = Math.max(0, total - from);
       const remaining = Math.max(0, nextRank.minPoints - total);
       const bar = makeProgressBar(progress, span, 10);
-      embed.addFields({
-        name: `Sonraki Kademe: ${nextRank.label}`,
-        value: `${bar}\nKalan: **${remaining}** puan (${from} → ${nextRank.minPoints})`,
-        inline: false,
-      });
+      fields.push(
+        field(
+          `⏭️ Sonraki Kademe: ${nextRank.label}`,
+          `${bar}\nKalan: **${remaining}** puan (${from} → ${nextRank.minPoints})`,
+        ),
+      );
     } else {
-      embed.addFields({ name: 'Kademe', value: '🏆 En yüksek kademedesiniz!', inline: true });
+      fields.push(field('🏆 Kademe', 'En yüksek kademedesiniz!', true));
     }
-  } else {
-    embed.addFields({ name: 'Yetki Kademesi', value: '—', inline: true });
   }
 
-  embed.addFields({
-    name: 'Kırılım',
-    value:
+  fields.push(
+    field(
+      '📈 Kırılım',
       `🎙️ **Ses:** ${voiceMin} dk — ${bd.voice} puan\n` +
-      `💬 **Mesaj:** ${msgCount} adet — ${bd.message} puan\n` +
-      `✉️ **Davet:** ${invite.valid} geçerli / ${invite.fake} sahte / ${invite.left} ayrılan — ${bd.invite} puan\n` +
-      `📝 **Kayıt:** ${regCount} adet — ${bd.register} puan\n` +
-      `🎯 **Görev:** ${bd.quest} puan\n` +
-      `🔥 **Seri:** ${bd.streak} puan\n` +
-      `🎖️ **Başarım:** ${bd.achievement} puan\n` +
-      `⚙️ **Manuel:** ${bd.manual} puan`,
-    inline: false,
+        `💬 **Mesaj:** ${msgCount} adet — ${bd.message} puan\n` +
+        `✉️ **Davet:** ${invite.valid} geçerli / ${invite.fake} sahte / ${invite.left} ayrılan — ${bd.invite} puan\n` +
+        `📝 **Kayıt:** ${regCount} adet — ${bd.register} puan\n` +
+        `🎯 **Görev:** ${bd.quest} puan\n` +
+        `🔥 **Seri:** ${bd.streak} puan\n` +
+        `🎖️ **Başarım:** ${bd.achievement} puan\n` +
+        `⚙️ **Manuel:** ${bd.manual} puan`,
+    ),
+  );
+
+  const embed = baseEmbed({
+    variant: 'primary',
+    title: '📊 Yetkili İstatistikleri',
+    author,
+    thumbnail: avatarUrl || undefined,
+    fields,
+    footer: `Periyot: ${_fmtPeriod(safePeriod)}`,
+    timestamp: now,
   });
 
   const components = [
@@ -125,7 +128,7 @@ export async function renderTop(ctx, category, period, page = 0, viewerId = null
   const safePeriod = [PERIODS.DAILY, PERIODS.WEEKLY, PERIODS.ALL].includes(period)
     ? period
     : PERIODS.ALL;
-  const safePage = Math.max(0, Number.isFinite(Number(page)) ? Math.floor(Number(page)) : 0);
+  const requestedPage = Math.max(0, Number.isFinite(Number(page)) ? Math.floor(Number(page)) : 0);
   const { start, end } =
     safePeriod === PERIODS.ALL
       ? { start: 0, end: Number.MAX_SAFE_INTEGER }
@@ -143,13 +146,23 @@ export async function renderTop(ctx, category, period, page = 0, viewerId = null
   }
 
   const limit = 10;
-  const rows = services.stats.getLeaderboard(guildId, safeCategory, {
-    start,
-    end,
-    limit,
-    offset: safePage * limit,
-    staffUserIds,
-  });
+  const fetchRows = (targetPage) =>
+    services.stats.getLeaderboard(guildId, safeCategory, {
+      start,
+      end,
+      limit,
+      offset: targetPage * limit,
+      staffUserIds,
+    });
+
+  // Aralık dışı sayfa (silinmiş kayıt, eski buton vb.) ilk sayfaya döner.
+  let safePage = requestedPage;
+  let rows = fetchRows(safePage);
+  if (rows.length === 0 && safePage > 0) {
+    safePage = 0;
+    rows = fetchRows(0);
+  }
+
   const opponentId = viewerId || ctx.user?.id || null;
   const ownRank = opponentId
     ? services.stats.getPosition(guildId, opponentId, safeCategory, { start, end, staffUserIds })
@@ -162,16 +175,15 @@ export async function renderTop(ctx, category, period, page = 0, viewerId = null
     return `${medal} <@${r.user_id}> — **${r.total}** puan`;
   });
 
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.primary)
-    .setTitle(`🏆 En İyi 10 — ${catLabel}`)
-    .setDescription(lines.length ? lines.join('\n') : 'Henüz veri yok.')
-    .setFooter({
-      text: ownRank
-        ? `Senin sıran: #${ownRank} • Sayfa ${safePage + 1} • Periyot: ${_fmtPeriod(safePeriod)}`
-        : `Sayfa ${safePage + 1} • Periyot: ${_fmtPeriod(safePeriod)}`,
-    })
-    .setTimestamp(new Date(now));
+  const embed = baseEmbed({
+    variant: 'primary',
+    title: `🏆 En İyi 10 — ${catLabel}`,
+    description: lines.length ? lines.join('\n') : 'Henüz veri yok.',
+    footer: ownRank
+      ? `Senin sıran: #${ownRank} • Sayfa ${safePage + 1} • Periyot: ${_fmtPeriod(safePeriod)}`
+      : `Sayfa ${safePage + 1} • Periyot: ${_fmtPeriod(safePeriod)}`,
+    timestamp: now,
+  });
 
   const components = [
     row(
@@ -212,31 +224,26 @@ export function renderGorev(ctx, userId, now = Date.now()) {
       })
       .join('\n');
 
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.primary)
-    .setTitle('🎯 Görevler & Seri')
-    .addFields(
-      {
-        name: '📅 Günlük Görevler',
-        value: formatItems(daily.items) || 'Görev yok.',
-        inline: false,
-      },
-      {
-        name: '📆 Haftalık Görevler',
-        value: formatItems(weekly.items) || 'Görev yok.',
-        inline: false,
-      },
-      {
-        name: '🔥 Seri',
-        value:
-          `Mevcut: **${streak.current} gün**\n` +
+  const dailyDone = daily.items.filter((t) => t.done).length;
+  const weeklyDone = weekly.items.filter((t) => t.done).length;
+
+  const embed = baseEmbed({
+    variant: 'primary',
+    title: '🎯 Görevler & Seri',
+    fields: [
+      field('📅 Günlük Görevler', formatItems(daily.items) || 'Görev yok.'),
+      field('📆 Haftalık Görevler', formatItems(weekly.items) || 'Görev yok.'),
+      field(
+        '🔥 Seri',
+        `Mevcut: **${streak.current} gün**\n` +
           `En iyi: **${streak.best} gün**\n` +
           `Kalkanlar: **${streak.shields}**\n` +
           `Günlük tamamlama bonusu: **${config.quests.dailyCompletionBonus} puan**`,
-        inline: false,
-      },
-    )
-    .setTimestamp(new Date(now));
+      ),
+    ],
+    footer: `Günlük: ${dailyDone}/${daily.items.length} • Haftalık: ${weeklyDone}/${weekly.items.length}`,
+    timestamp: now,
+  });
 
   return { embeds: [embed], components: [] };
 }

@@ -1,5 +1,5 @@
-﻿import { EmbedBuilder } from 'discord.js';
-import { button, row, SECONDARY, SUCCESS, DANGER } from './components.js';
+﻿import { button, row, SECONDARY, SUCCESS, DANGER } from './components.js';
+import { baseEmbed, field } from './embeds.js';
 
 const STATUS_LABEL = {
   seste: '🎙️ Seste',
@@ -28,7 +28,7 @@ export function render(data) {
       : rows
           .map((r, i) => {
             const rank = page * pageSize + i + 1;
-            return `**${rank}.** <@${r.userId}> — ${statusText(r.status)} — ${r.points} puan`;
+            return `**${rank}.** <@${r.userId}> — ${statusText(r.status)} — **${r.points}** puan`;
           })
           .join('\n');
 
@@ -41,19 +41,20 @@ export function render(data) {
     eventText = `**${event.label}** (${event.multiplier}x) — bitiş: ${endsAt}`;
   }
 
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle('🛡️ Canlı Yetkili Paneli')
-    .setDescription(description)
-    .addFields(
-      {
-        name: 'Özet',
-        value: `Yetkili: **${counts.staff}** | Seste: **${counts.voice}** | İzinli: **${counts.leave}** | Pasif: **${counts.passive}**`,
-      },
-      { name: 'Etkinlik', value: eventText },
-    )
-    .setFooter({ text: `Sayfa ${page + 1}/${totalPages} • Toplam ${total} yetkili` })
-    .setTimestamp(new Date());
+  const embed = baseEmbed({
+    variant: 'primary',
+    title: '🛡️ Canlı Yetkili Paneli',
+    description,
+    fields: [
+      field(
+        '📊 Özet',
+        `🛡️ Yetkili: **${counts.staff}** • 🎙️ Seste: **${counts.voice}** • 🟢 İzinli: **${counts.leave}** • 🔴 Pasif: **${counts.passive}**`,
+      ),
+      field('🎉 Etkinlik', eventText),
+    ],
+    // Panel handler'ı mevcut sayfayı bu footer'daki "Sayfa x/y" kalıbından okur.
+    footer: `Sayfa ${page + 1}/${totalPages} • Toplam ${total} yetkili`,
+  });
 
   const nav = row(
     button('panel:refresh', '🔄 Yenile', SECONDARY),
