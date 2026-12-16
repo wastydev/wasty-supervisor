@@ -4,7 +4,7 @@ Modüler Discord **Yetkili Denetim ve Terfi Botu**. Sesli kanal, mesaj, davet ve
 
 > Node.js **22+** gerekir. Veri katmanı SQLite (`better-sqlite3`) üzerinde WAL modunda çalışır. PM2 için **tek instance / fork modu** zorunludur.
 >
-> **Sürüm:** `1.2.0` — `/denetim`, `/puan-geri-al`, genişletilmiş yapılandırma doğrulaması ve `/saglik` sağlık raporu.
+> **Sürüm:** `1.3.0` — denetim/terfi genişlemesi: `/puan-gecmis`, `/kariyer`, `/sezon`, `/takim-gorevi`, terfi onay kuyruğu, düzeltme talepleri, izin v2, bildirim tercihleri, tekrarlayan etkinlikler, retention, tablo dışa aktarma, `doctor`/`backup:verify`/`parser:test`, JSON log, `check`.
 
 ## İçindekiler
 
@@ -54,7 +54,7 @@ Testleri çalıştırmak için:
 npm test
 ```
 
-Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (22 test dosyası, 136 test). Kalite kapısı:
+Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (42 test dosyası, 191 test). Kalite kapısı (tek komut: `npm run check`):
 
 ```bash
 npm run lint
@@ -178,7 +178,7 @@ Günlük kontrol `dailyHour`/`dailyMinute`, haftalık minimum puan kontrolü `we
 
 ### İzin Modülü
 
-`/izin talep`, `/izin durum`, `/izin iptal`, `/izin bekleyen` komutlarıyla kullanılır. Onaylanan izinler başlangıçta `leaveRoleId` rolünü verir, bitişte otomatik kaldırır. `leave.minDays` ve `leave.maxDays` süre sınırlarını belirler.
+`/izin talep`, `/izin durum`, `/izin iptal`, `/izin bekleyen`, `/izin rapor` komutlarıyla kullanılır. Yönetici raporu açık izinleri listeler. Onaylanan izinler başlangıçta `leaveRoleId` rolünü verir, bitişte otomatik kaldırır; bitişten 24 saat önce tercihe bağlı tek seferlik DM hatırlatıcısı gönderilir. `leave.minDays` ve `leave.maxDays` süre sınırlarını, `leave.yearlyQuotaDays` (0 = sınırsız) yıllık kotayı belirler.
 
 ### Başarımlar ve Haftanın Yetkilisi
 
@@ -189,6 +189,15 @@ Günlük kontrol `dailyHour`/`dailyMinute`, haftalık minimum puan kontrolü `we
 
 - Canlı paneldeki etkinlik butonları `config.events.presets` üzerinden çalışır; çarpan `events.appliesTo` kategorilerine uygulanır.
 - Panel `panel.refreshIntervalMs` (varsayılan 60 sn) aralığıyla yenilenir. Önceki render imzası (hash) veritabanında saklanır; **yalnızca içerik veya aktif etkinlik çarpanı değiştiyse** mesaj editlenir. Bu sayede Discord API rate-limit dostudur.
+
+### Operasyonel genişleme ayarları (v1.3.0)
+
+- `roles.requirePromotionApproval` (varsayılan `false`): `true` iken otomatik terfi yerine `promotions.status='pending_approval'` kaydı ve `promotionLog` kanalına butonlu onay isteği gider; yönetici onayı sonrası rol uygulanır, hata olursa `pending` retry kuyruğu devralır. `promotionLog` boşsa talep yine kaydedilir.
+- `channels.digestLog`: haftalık denetim özeti ve takım hedefi/tekrarlayan etkinlik duyuruları (boşsa `weeklyLog`).
+- `digest { enabled, day, hour, minute }`: geçen haftanın yükselenleri, terfi sayıları, görev tamamlama ve haftalık hedef altı personel özeti.
+- `events.recurring[]`: `{ key, label, multiplier, day, hour, durationHours }` — haftalık tekrarlayan etkinlik; pencere içinde bir kez `xp_events` açar, aktif başka etkinliği ezmez.
+- `retention { enabled, hour, minute, voiceSegmentsDays, processedRegistrationsDays, auditLogDays }`: günlük temizlik; `xp_ledger` asla silinmez, `0` ilgili temizliği kapatır.
+- `LOG_FORMAT=json`: logger satırlarını `{ time, level, message }` JSON olarak yazar.
 
 ---
 
@@ -201,14 +210,23 @@ Günlük kontrol `dailyHour`/`dailyMinute`, haftalık minimum puan kontrolü `we
 | `/puan-ekle kullanici miktar sebep` | Manuel bonus puan | Admin |
 | `/puan-sil kullanici miktar sebep` | Manuel ceza puanı | Admin |
 | `/puan-geri-al kullanici miktar sebep` | Manuel puanı gerekçeli geri alma (0'da sınırlanır) | Admin |
-| `/denetim [tur] [kullanici] [sayfa]` | Filtreli ve sayfalı denetim günlüğü | Admin |
+| `/puan-gecmis [kullanici] [kategori] [sayfa]` | Sayfalı puan defteri geçmişi (kendi geçmişi veya admin) | Yetkili / Admin |
+| `/puan-itiraz islem sebep` | Bir puan hareketi için düzeltme talebi açar | Yetkili |
+| `/kariyer [kullanici]` | Rütbe, kalan puan, bekletme ve terfi geçmişi | Herkes |
+| `/denetim [tur] [kullanici] [sayfa] [csv]` | Filtreli/sayfalı denetim günlüğü; `csv:true` dosya indirir | Admin |
+| `/ledger-dogrula [duzelt]` | Önbellek puanı ile ledger toplamını karşılaştırır/onarır | Admin |
 | `/stat-sifirla kullanici\|sunucu` | Onaylı veri sıfırlama | Admin |
 | `/gorev` | Günlük/haftalık görevler ve seri durumu | Herkes |
-| `/izin talep\|durum\|iptal\|bekleyen` | İzin yönetimi | Yetkili / Yönetici |
+| `/takim-gorevi baslat\|durum` | Haftalık takım hedefi (puan/ses/mesaj/kayıt/davet) ve ilerlemesi | Durum: Herkes, başlat: Admin |
+| `/izin talep\|durum\|iptal\|bekleyen\|rapor` | İzin yönetimi; `rapor` açık izinleri listeler | Yetkili / Yönetici |
+| `/bildirim durum\|ayarla` | Pasiflik DM'i ve izin hatırlatıcı tercihleri | Herkes |
 | `/basarim` | Başarım listesi | Herkes |
+| `/sezon kapat\|goster\|liste` | Sezon sıralamasını arşivler/gösterir | Kapat: Admin |
 | `/yetkili-panel` | Canlı paneli oluşturur/günceller | Yönetici |
-| `/rutbe-senkron [kullanici]` | Rütbe rollerini puanlara göre eşitler | Admin |
+| `/rutbe-senkron [kullanici] [deneme]` | Rütbe rollerini hizalar; `deneme:true` yalnızca raporlar | Admin |
 | `/saglik` | Süreç, DB, scheduler, bekleyen terfi ve harici kuyruk raporu | Admin |
+| `/kayit-durum` | Harici kuyruk, ret nedenleri, son kayıtlar | Admin |
+| `/disa-aktar [donem]` | Yetkili istatistiklerini CSV olarak dışa aktarır | Admin |
 
 ---
 
@@ -219,12 +237,14 @@ Tüm kullanıcı yanıtları ve bildirimler `src/ui/embeds.js` içindeki tek emb
 - **Marka footer'ı:** Her embed'in footer'ı `Supervisor` markasıyla biter (`Periyot: Günlük • Supervisor` gibi); panelde `Sayfa x/y` kalıbı korunur.
 - **Varyantlar:** `primary`, `accent`, `success`, `warning`, `danger`, `info`, `neutral` renkleri ve `successEmbed` / `errorEmbed` / `warningEmbed` / `infoEmbed` yardımcıları ortak başlık ikonlarıyla kullanılır.
 - **Güvenli alanlar:** Başlık ≤ 256, açıklama ≤ 4096, alan adı ≤ 256, alan değeri ≤ 1024, en fazla 25 alan; uzun değerler `…` ile kısaltılır, boş alan değeri `—` olur.
-- **Kapsam:** `/stat`, `/top`, `/gorev`, `/basarim`, `/izin`, `/puan-ekle`, `/puan-sil`, `/puan-geri-al`, `/denetim`, `/saglik`, `/stat-sifirla`, `/yetkili-panel`, `/rutbe-senkron`, canlı panel, izin onay/red butonları, sıfırlama onay/sonuçları ve servis bildirimleri (terfi, başarım, pasiflik raporu, haftanın yetkilisi) aynı dili kullanır.
+- **Kapsam:** `/stat`, `/top`, `/gorev`, `/basarim`, `/izin`, `/puan-ekle`, `/puan-sil`, `/puan-geri-al`, `/puan-gecmis`, `/puan-itiraz`, `/kariyer`, `/denetim`, `/ledger-dogrula`, `/takim-gorevi`, `/sezon`, `/bildirim`, `/saglik`, `/kayit-durum`, `/disa-aktar`, `/stat-sifirla`, `/yetkili-panel`, `/rutbe-senkron`, canlı panel, izin/terfi/düzeltme butonları, sıfırlama onay/sonuçları ve servis bildirimleri (terfi, başarım, pasiflik raporu, haftanın yetkilisi, haftalık özet, takım hedefi, tekrarlayan etkinlik) aynı dili kullanır.
 
 ### Etkileşim ve hata davranışı
 
 - `src/core/respond.js` yanıt akışını tek yerde yönetir: yeni etkileşimde `reply`, deferred etkileşimde `editReply`, yanıtlanmış etkileşimde `followUp`. `ephemeral` varsayılan olarak açıktır.
-- Discord API'sine gidebilecek komutlar (`/puan-ekle`, `/puan-sil`, `/puan-geri-al`, `/denetim`, `/saglik`, `/yetkili-panel`, `/rutbe-senkron`, `/izin talep`) önce ephemeral `deferReply` eder; yavaş yanıt "Bu etkileşim başarısız oldu" hatasına düşmez.
+- Discord API'sine gidebilecek komutlar (`/puan-ekle`, `/puan-sil`, `/puan-geri-al`, `/puan-itiraz`, `/denetim`, `/ledger-dogrula`, `/disa-aktar`, `/takim-gorevi baslat`, `/sezon kapat`, `/kayit-durum`, `/saglik`, `/yetkili-panel`, `/rutbe-senkron`, `/izin talep`) önce ephemeral `deferReply` eder; yavaş yanıt "Bu etkileşim başarısız oldu" hatasına düşmez.
+- Terfi onayı (`promo:approve|reject`) ve düzeltme talebi (`corr:approve|reject`) butonları yalnızca yöneticilere (`isManager`) açıktır; kararlar `audit_log`'a yazılır ve mesaj butonları kaldırılarak güncellenir.
+- `/puan-itiraz` yalnızca kişinin kendi pozitif puan hareketi için ve aynı hareket için tek bekleyen talep olacak şekilde çalışır; onay `manual_reversal` kategorili idempotent ledger kaydı üretir.
 - `/puan-geri-al` ledger'a `manual_reversal` kategorili negatif ve idempotent kayıt yazar (`refKey` etkileşim bazlıdır); aynı etkileşim tekrar işlenirse puan düşmez. Puan 0'ın altına inmez ve gerçekleşen tutar raporlanır.
 - `/denetim` `audit_log` kayıtlarını tür ve kullanıcı (işlemi yapan veya hedef) filtreleriyle en yeni önce listeler; sayfa aralık dışıysa son sayfaya klamp edilir.
 - Açılışta `validateConfig` yalnızca zorunlu ID'leri değil; `leave` gün sırası, `inactivity` eşik sırası/modu, `quests` şablon sayısı/metrik/anahtarları, `xp` katsayıları, `events.appliesTo`, `panel`, `backup` ve `weeklyStaff` zaman alanlarını da doğrular.
@@ -245,7 +265,7 @@ Tüm kullanıcı yanıtları ve bildirimler `src/ui/embeds.js` içindeki tek emb
 - `src/ui/`: embed, bileşen, ilerleme çubuğu, panel render ve görünümler.
 - `src/interactions/`, `src/commands/`, `src/events/`, `src/schedules/`, `src/loaders/`, `src/integrations/`: Discord katmanı ve zamanlanmış işler.
 
-Önemli tablolar: `members`, `xp_ledger`, `voice_segments`, `invite_joins`, `registrations`, `promotions`, `quest_completions`, `streaks`, `leave_requests`, `achievements_unlocked`, `weekly_winners`, `xp_events`, `radar_actions`, `scheduler_runs`, `guild_settings`, `audit_log`, `external_registrations`.
+Önemli tablolar: `members`, `xp_ledger`, `voice_segments`, `invite_joins`, `registrations`, `promotions`, `quest_completions`, `streaks`, `leave_requests`, `achievements_unlocked`, `weekly_winners`, `xp_events`, `radar_actions`, `scheduler_runs`, `guild_settings`, `audit_log`, `external_registrations` ve v1.3.0 ile eklenen `seasons`, `leaderboard_archive`, `member_preferences`, `team_goals`, `correction_requests` (migration `002_ops_extension.sql`; `leave_requests.reminder_sent_at` kolonu).
 
 ### Migration disiplini
 
@@ -280,10 +300,21 @@ Canlı hedef henüz kayıtlı değil (`/opt/supervisor` yalnızca öneridir). Ca
 
 **Geri alma:** bir önceki sürümün kopyasını geri yaz → `npm ci --omit=dev` → `pm2 restart supervisor-bot`. Şema değişikliği yapıldıysa migration geri alınmaz; yedekten dönmek için botu durdur, `data/supervisor.db`'yi yedekle değiştir, `-wal`/`-shm` yan dosyalarını sil ve başlat. Sürüm etiketi/commit ayrı olmadığı için kopya öncesi dizinin tarihli kopyası (`supervisor-backup-<tarih>/`) alınır.
 
+### Teşhis, doğrulama ve önizleme scriptleri
+
+| Script | Açıklama |
+|---|---|
+| `npm run doctor` | Env, `validateConfig` kuralları, SQLite bütünlüğü ve migration sayısı |
+| `npm run backup:verify` | En son (veya verilen) yedeği salt okunur açıp bütünlük + tablo sayılarını doğrular |
+| `npm run parser:test -- "<örnek metin>"` | Kayıt `logParser` regex'lerini örnek metinle sınar |
+| `npm run preview:embeds` | `docs/embed-preview.html` — 22 embed örneğini Discord görünümünde üretir |
+| `npm run check` | `lint + format:check + test` |
+
 ### Veritabanı yedekleme
 
 ```bash
 npm run backup
+npm run backup:verify
 ```
 
 Yedekler `config.backup.dir` (varsayılan `./data/backups`) altına zaman damgalı olarak yazılır; `retentionCount` kadar yedek tutulur. `config.backup.enabled = false` ise script atlanır. Yedek kopyası tek dosyadır (WAL yan dosyası bırakmaz) ve yazıldıktan sonra `PRAGMA integrity_check` ile doğrulanır; doğrulama başarısızsa dosya silinir ve script hata ile çıkar. Zamanlanmış yedek için sunucu cron/Task Scheduler üzerinden `npm run backup` çalıştırılabilir.
