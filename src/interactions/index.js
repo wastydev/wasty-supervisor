@@ -1,4 +1,6 @@
 import { handleInteractionError } from '../core/errorHandler.js';
+import { respond } from '../core/respond.js';
+import { warningEmbed } from '../ui/embeds.js';
 
 // Buton/menü/modal etkileşimlerini customId önekiyle yönlendirir.
 export async function handleInteraction(interaction, ctx) {
@@ -15,13 +17,27 @@ export async function handleInteraction(interaction, ctx) {
   const prefix = parts[0];
 
   const handler = ctx.interactionHandlers?.get(prefix);
-  if (!handler) return;
+  if (!handler) {
+    ctx.logger?.warn?.(`Bilinmeyen etkileşim: ${customId}`);
+    try {
+      await respond(interaction, {
+        embeds: [warningEmbed('Bu işlem artık kullanılamıyor. Lütfen komutu yeniden çalıştırın.')],
+      });
+    } catch (err) {
+      await handleInteractionError(interaction, err, ctx);
+    }
+    return;
+  }
 
   try {
     await handler(interaction, ctx, parts);
   } catch (err) {
     if (typeof ctx.reportError === 'function') {
-      await ctx.reportError(interaction, err);
+      try {
+        await ctx.reportError(interaction, err);
+      } catch (reportErr) {
+        await handleInteractionError(interaction, reportErr, ctx);
+      }
     } else {
       await handleInteractionError(interaction, err, ctx);
     }

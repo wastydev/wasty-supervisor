@@ -1,5 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { renderGorev } from '../ui/views.js';
+import { warningEmbed } from '../ui/embeds.js';
+import { respond } from '../core/respond.js';
 
 export const data = new SlashCommandBuilder()
   .setName('gorev')
@@ -7,8 +9,8 @@ export const data = new SlashCommandBuilder()
 
 export async function execute(interaction, ctx) {
   if (!ctx.config.quests?.enabled) {
-    return interaction.reply({ content: 'Görev sistemi şu anda kapalı.', ephemeral: true });
+    return respond(interaction, { embeds: [warningEmbed('Görev sistemi şu anda kapalı.')] });
   }
   const { embeds, components } = renderGorev(ctx, interaction.user.id);
-  await interaction.reply({ embeds, components, ephemeral: true });
+  await respond(interaction, { embeds, components });
 }

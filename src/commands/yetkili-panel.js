@@ -1,5 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { PermissionError, ValidationError } from '../core/errors.js';
+import { successEmbed } from '../ui/embeds.js';
+import { deferEphemeral } from '../core/respond.js';
 
 export const data = new SlashCommandBuilder()
   .setName('yetkili-panel')
@@ -11,8 +13,11 @@ export async function execute(interaction, ctx) {
 
   if (!ctx.config.panel?.enabled) throw new ValidationError('Canlı panel kapalı.');
   const channelId = ctx.config.channels.panel;
-  if (!channelId)
+  if (!channelId) {
     throw new ValidationError('Panel kanalı yapılandırılmamış (config.channels.panel).');
+  }
+
+  await deferEphemeral(interaction);
 
   const signature = await ctx.services.panel.createOrUpdate(
     ctx.config.guild.id,
@@ -25,5 +30,5 @@ export async function execute(interaction, ctx) {
     );
   }
 
-  await interaction.reply({ content: '✅ Panel güncellendi.', ephemeral: true });
+  await interaction.editReply({ embeds: [successEmbed('✅ Panel güncellendi.')] });
 }

@@ -1,4 +1,5 @@
 ﻿import { dateKey, weekStartMs, daysBetween } from '../core/time.js';
+import { baseEmbed } from '../ui/embeds.js';
 
 // Pasiflik radarı: hareketsiz/minimumu tutturamayan yetkilileri tespit eder.
 export class InactivityService {
@@ -155,8 +156,12 @@ export class InactivityService {
     });
 
     const title = kind === 'daily' ? 'Pasiflik Raporu (Günlük)' : 'Haftalık Hedef Raporu';
-    await discord.sendMessage(channelId, {
-      content: `📋 **${title}**\n\n${lines.join('\n')}`,
+    const embed = baseEmbed({
+      variant: kind === 'daily' ? 'warning' : 'info',
+      title: `📋 ${title}`,
+      description: lines.length ? lines.join('\n') : 'Raporlanacak yetkili yok.',
+      footer: `${actions.length} yetkili`,
     });
+    await discord.sendMessage(channelId, { embeds: [embed] });
   }
 }

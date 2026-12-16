@@ -1,4 +1,5 @@
 ﻿import { weekStartMs, dateKey } from '../core/time.js';
+import { baseEmbed, field } from '../ui/embeds.js';
 
 const DAY_MS = 86400000;
 
@@ -103,16 +104,20 @@ export class WeeklyStaffService {
     const discord = this.services.discord;
     if (!channelId || !discord || !discord.sendMessage) return;
 
-    const content =
-      `🏆 **Haftanın Yetkilisi** 🏆\n` +
-      `<@${winner.userId}> bu haftanın yıldızı!\n\n` +
-      `📊 Puan: **${winner.points}**\n` +
-      `📝 Kayıt: **${winner.registrations}**\n` +
-      `✉️ Davet: **${winner.validInvites}**\n` +
-      `🎙️ Ses: **${Math.round(winner.voiceSeconds / 60)} dk**\n` +
-      `💬 Mesaj: **${winner.messages}**`;
+    const embed = baseEmbed({
+      variant: 'accent',
+      title: '🏆 Haftanın Yetkilisi',
+      description: `<@${winner.userId}> bu haftanın yıldızı!`,
+      fields: [
+        field('⭐ Puan', `**${winner.points}**`, true),
+        field('📝 Kayıt', `**${winner.registrations}**`, true),
+        field('✉️ Davet', `**${winner.validInvites}**`, true),
+        field('🎙️ Ses', `**${Math.round(winner.voiceSeconds / 60)} dk**`, true),
+        field('💬 Mesaj', `**${winner.messages}**`, true),
+      ],
+    });
 
-    const message = await discord.sendMessage(channelId, { content });
+    const message = await discord.sendMessage(channelId, { embeds: [embed] });
     if (message && discord.pin) await discord.pin(message);
   }
 
@@ -120,8 +125,11 @@ export class WeeklyStaffService {
     const channelId = this.config.channels.weeklyLog;
     const discord = this.services.discord;
     if (!channelId || !discord || !discord.sendMessage) return;
-    await discord.sendMessage(channelId, {
-      content: `🏆 Bu hafta minimum şartları sağlayan yetkili bulunamadı.`,
+    const embed = baseEmbed({
+      variant: 'neutral',
+      title: '🏆 Haftanın Yetkilisi',
+      description: 'Bu hafta minimum şartları sağlayan yetkili bulunamadı.',
     });
+    await discord.sendMessage(channelId, { embeds: [embed] });
   }
 }
