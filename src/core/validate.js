@@ -3,8 +3,26 @@
 
 const SNOWFLAKE_RE = /^\d{17,20}$/;
 
+const QUEST_METRICS = new Set([
+  'voiceMinutes',
+  'messages',
+  'validInvites',
+  'registrations',
+  'points',
+]);
+
+const EVENT_TARGETS = new Set(['voice', 'message', 'invite', 'register']);
+
 function isSnowflake(v) {
   return typeof v === 'string' && SNOWFLAKE_RE.test(v);
+}
+
+function isNumber(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function inRange(v, min, max) {
+  return Number.isInteger(v) && v >= min && v <= max;
 }
 
 export function validateConfig(config) {
@@ -98,6 +116,205 @@ export function validateConfig(config) {
     presetKeys.add(p.key);
     if (typeof p.multiplier !== 'number' || p.multiplier < 1) {
       err(`Etkinlik "${p.key}" için geçerli çarpan gerekli.`);
+    }
+    if (p.durationHours !== undefined && (!isNumber(p.durationHours) || p.durationHours <= 0)) {
+      err(`Etkinlik "${p.key}" için durationHours 0'dan büyük olmalı.`);
+    }
+  }
+
+  if (Array.isArray(config.events?.appliesTo)) {
+    for (const target of config.events.appliesTo) {
+      if (!EVENT_TARGETS.has(target)) {
+        err(`config.events.appliesTo geçersiz kategori: "${target}"`);
+      }
+    }
+  }
+
+  // İzin gün aralığı.
+  const leave = config.leave || {};
+  if (leave.enabled) {
+    if (!Number.isInteger(leave.minDays) || leave.minDays < 1) {
+      err('config.leave.minDays 1 veya daha büyük bir tam sayı olmalı.');
+    }
+    if (!Number.isInteger(leave.maxDays) || leave.maxDays < 1) {
+      err('config.leave.maxDays 1 veya daha büyük bir tam sayı olmalı.');
+    }
+    if (
+      Number.isInteger(leave.minDays) &&
+      Number.isInteger(leave.maxDays) &&
+      leave.minDays > leave.maxDays
+    ) {
+      err('config.leave.minDays, maxDays değerinden büyük olamaz.');
+    }
+  }
+
+  // Görev şablonları ve seri ayarları.
+  const quests = config.quests;
+  if (quests?.enabled) {
+    if (!isNumber(quests.dailyCompletionBonus) || quests.dailyCompletionBonus < 0) {
+      err('config.quests.dailyCompletionBonus negatif olamaz.');
+    }
+    const streak = quests.streak || {};
+    if (!Number.isInteger(streak.shieldEvery) || streak.shieldEvery < 1) {
+      err('config.quests.streak.shieldEvery en az 1 olmalı.');
+    }
+    if (!Number.isInteger(streak.maxShields) || streak.maxShields < 0) {
+      err('config.quests.streak.maxShields negatif olamaz.');
+    }
+
+    const templates = quests.templates || {};
+    for (const period of ['daily', 'weekly']) {
+      const list = Array.isArray(templates[period]) ? templates[period] : [];
+      const countKey = period === 'daily' ? 'dailyCount' : 'weeklyCount';
+      const count = quests[countKey];
+      if (!Number.isInteger(count) || count < 0) {
+        err(`config.quests.${countKey} negatif olmayan bir tam sayı olmalı.`);
+      } else if (count > list.length) {
+        err(
+          `config.quests.${countKey} (${count}) ${period} şablon sayısından (${list.length}) fazla olamaz.`,
+        );
+      }
+
+      const keys = new Set();
+      list.forEach((tpl, index) => {
+        const label = `config.quests.templates.${period}[${index}]`;
+        if (!tpl?.key || keys.has(tpl.key)) {
+          err(`${label} için anahtar boş veya tekil değil: "${tpl?.key}"`);
+        }
+        if (tpl?.key) keys.add(tpl.key);
+        if (!QUEST_METRICS.has(tpl?.metric)) {
+          err(`${label}.metric geçersiz: "${tpl?.metric}"`);
+        }
+        if (!isNumber(tpl?.target) || tpl.target <= 0) {
+          err(`${label}.target 0'dan büyük olmalı.`);
+        }
+        if (!isNumber(tpl?.rewardPoints) || tpl.rewardPoints < 0) {
+          err(`${label}.rewardPoints negatif olamaz.`);
+        }
+      });
+    }
+  }
+
+  // Pasiflik radarı.
+  const inactivity = config.inactivity;
+  if (inactivity) {
+    if (!['report', 'warn', 'demote'].includes(inactivity.mode)) {
+      err(`config.inactivity.mode geçersiz: "${inactivity.mode}"`);
+    }
+    if (!isNumber(inactivity.warnAfterDays) || inactivity.warnAfterDays < 0) {
+      err('config.inactivity.warnAfterDays negatif olamaz.');
+    }
+    if (!isNumber(inactivity.criticalAfterDays) || inactivity.criticalAfterDays < 0) {
+      err('config.inactivity.criticalAfterDays negatif olamaz.');
+    }
+    if (
+      isNumber(inactivity.warnAfterDays) &&
+      isNumber(inactivity.criticalAfterDays) &&
+      inactivity.warnAfterDays > inactivity.criticalAfterDays
+    ) {
+      err('config.inactivity.warnAfterDays, criticalAfterDays değerinden büyük olamaz.');
+    }
+    for (const key of ['weeklyMinimumPoints', 'staffTenureDays', 'demotionHoldDays']) {
+      if (!isNumber(inactivity[key]) || inactivity[key] < 0) {
+        err(`config.inactivity.${key} negatif olamaz.`);
+      }
+    }
+    if (!inRange(inactivity.dailyHour, 0, 23)) {
+      err('config.inactivity.dailyHour 0-23 aralığında olmalı.');
+    }
+    if (!inRange(inactivity.dailyMinute, 0, 59)) {
+      err('config.inactivity.dailyMinute 0-59 aralığında olmalı.');
+    }
+    if (!inRange(inactivity.weeklyDay, 0, 6)) {
+      err('config.inactivity.weeklyDay 0-6 aralığında olmalı.');
+    }
+    if (!inRange(inactivity.weeklyHour, 0, 23)) {
+      err('config.inactivity.weeklyHour 0-23 aralığında olmalı.');
+    }
+    if (!inRange(inactivity.weeklyMinute, 0, 59)) {
+      err('config.inactivity.weeklyMinute 0-59 aralığında olmalı.');
+    }
+  }
+
+  // Puanlama katsayıları.
+  const xp = config.xp;
+  if (xp) {
+    const voice = xp.voice || {};
+    if (!isNumber(voice.pointsPerMinute) || voice.pointsPerMinute < 0) {
+      err('config.xp.voice.pointsPerMinute negatif olamaz.');
+    }
+    if (!isNumber(voice.heartbeatSeconds) || voice.heartbeatSeconds < 1) {
+      err('config.xp.voice.heartbeatSeconds en az 1 olmalı.');
+    }
+    if (!isNumber(voice.minSessionSeconds) || voice.minSessionSeconds < 0) {
+      err('config.xp.voice.minSessionSeconds negatif olamaz.');
+    }
+    for (const [key, value] of Object.entries(voice.categoryMultipliers || {})) {
+      if (!isNumber(value) || value < 0) {
+        err(`config.xp.voice.categoryMultipliers["${key}"] negatif olamaz.`);
+      }
+    }
+
+    const message = xp.message || {};
+    if (!isNumber(message.points) || message.points < 0) {
+      err('config.xp.message.points negatif olamaz.');
+    }
+    if (!isNumber(message.cooldownSeconds) || message.cooldownSeconds < 0) {
+      err('config.xp.message.cooldownSeconds negatif olamaz.');
+    }
+    if (!isNumber(message.minLength) || message.minLength < 0) {
+      err('config.xp.message.minLength negatif olamaz.');
+    }
+
+    const invite = xp.invite || {};
+    if (!isNumber(invite.points) || invite.points < 0) {
+      err('config.xp.invite.points negatif olamaz.');
+    }
+    if (!isNumber(invite.fakeAccountDays) || invite.fakeAccountDays < 0) {
+      err('config.xp.invite.fakeAccountDays negatif olamaz.');
+    }
+
+    const register = xp.register || {};
+    if (!isNumber(register.points) || register.points < 0) {
+      err('config.xp.register.points negatif olamaz.');
+    }
+  }
+
+  // Panel ve yedekleme sınırları.
+  const panel = config.panel;
+  if (panel) {
+    if (!isNumber(panel.refreshIntervalMs) || panel.refreshIntervalMs < 1000) {
+      err('config.panel.refreshIntervalMs en az 1000 olmalı.');
+    }
+    if (!inRange(panel.pageSize, 1, 25)) {
+      err('config.panel.pageSize 1-25 aralığında olmalı.');
+    }
+  }
+
+  const backup = config.backup;
+  if (backup) {
+    if (!Number.isInteger(backup.retentionCount) || backup.retentionCount < 1) {
+      err('config.backup.retentionCount en az 1 olmalı.');
+    }
+  }
+
+  // Haftanın yetkilisi zamanlaması.
+  const weekly = config.weeklyStaff;
+  if (weekly) {
+    if (!inRange(weekly.day, 0, 6)) {
+      err('config.weeklyStaff.day 0-6 aralığında olmalı.');
+    }
+    if (!inRange(weekly.hour, 0, 23)) {
+      err('config.weeklyStaff.hour 0-23 aralığında olmalı.');
+    }
+    if (!inRange(weekly.minute, 0, 59)) {
+      err('config.weeklyStaff.minute 0-59 aralığında olmalı.');
+    }
+    if (!isNumber(weekly.minPoints) || weekly.minPoints < 0) {
+      err('config.weeklyStaff.minPoints negatif olamaz.');
+    }
+    if (!isNumber(weekly.minRegistrations) || weekly.minRegistrations < 0) {
+      err('config.weeklyStaff.minRegistrations negatif olamaz.');
     }
   }
 
