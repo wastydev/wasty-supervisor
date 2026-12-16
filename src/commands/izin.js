@@ -1,18 +1,41 @@
-﻿import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
+﻿import { SlashCommandBuilder } from 'discord.js';
 import { PermissionError, ValidationError } from '../core/errors.js';
 import { wallClockToUtc } from '../core/time.js';
 import { button, row, SUCCESS, DANGER } from '../ui/components.js';
-import { COLORS } from '../ui/embeds.js';
+import { baseEmbed, field, infoEmbed, successEmbed, warningEmbed } from '../ui/embeds.js';
+import { deferEphemeral, respond } from '../core/respond.js';
 
 const DAY_MS = 86400000;
 
-function parseDate(input, _tz) {
+function isValidYmd(y, mo, d) {
+  if (!Number.isInteger(y) || !Number.isInteger(mo) || !Number.isInteger(d)) return false;
+  if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
+export function parseDate(input) {
   if (!input || typeof input !== 'string') return null;
-  let m = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return { y: +m[1], mo: +m[2], d: +m[3] };
-  m = input.match(/^(\d{2})[.\-/](\d{2})[.\-/](\d{4})$/);
-  if (m) return { y: +m[3], mo: +m[2], d: +m[1] };
+  const value = input.trim();
+  let m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const y = +m[1];
+    const mo = +m[2];
+    const d = +m[3];
+    return isValidYmd(y, mo, d) ? { y, mo, d } : null;
+  }
+  m = value.match(/^(\d{2})[.\-/](\d{2})[.\-/](\d{4})$/);
+  if (m) {
+    const d = +m[1];
+    const mo = +m[2];
+    const y = +m[3];
+    return isValidYmd(y, mo, d) ? { y, mo, d } : null;
+  }
   return null;
+}
+
+function formatDay(ms, tz) {
+  return new Date(ms).toLocaleDateString('tr-TR', { timeZone: tz });
 }
 
 export const data = new SlashCommandBuilder()
@@ -28,7 +51,9 @@ export const data = new SlashCommandBuilder()
       .addStringOption((o) =>
         o.setName('bitis').setDescription('Bitiş (GG.AA.YYYY)').setRequired(true),
       )
-      .addStringOption((o) => o.setName('sebep').setDescription('Sebep').setRequired(false)),
+      .addStringOption((o) =>
+        o.setName('sebep').setDescription('Sebep').setRequired(false).setMaxLength(300),
+      ),
   )
   .addSubcommand((s) => s.setName('durum').setDescription('Mevcut izin durumunuzu gösterir'))
   .addSubcommand((s) => s.setName('iptal').setDescription('Bekleyen/aktif izninizi iptal eder'))
@@ -43,79 +68,93 @@ export async function execute(interaction, ctx) {
   const tz = ctx.config.timezone;
 
   if (!ctx.config.leave?.enabled) {
-    return interaction.reply({ content: 'İzin modülü şu anda kapalı.', ephemeral: true });
+    return respond(interaction, { embeds: [warningEmbed('İzin modülü şu anda kapalı.')] });
   }
 
   if (sub === 'talep') {
     if (!(await discord.isStaffUserId(interaction.user.id))) {
       throw new PermissionError('Yalnızca yetkililer izin talebi oluşturabilir.');
     }
-    const startDate = parseDate(interaction.options.getString('baslangic', true), tz);
-    const endDate = parseDate(interaction.options.getString('bitis', true), tz);
-    if (!startDate || !endDate)
+    const startDate = parseDate(interaction.options.getString('baslangic', true));
+    const endDate = parseDate(interaction.options.getString('bitis', true));
+    if (!startDate || !endDate) {
       throw new ValidationError('Tarih formatı geçersiz (GG.AA.YYYY kullanın).');
+    }
 
     const startAt = wallClockToUtc(startDate.y, startDate.mo, startDate.d, 0, 0, 0, tz);
     const endAt = wallClockToUtc(endDate.y, endDate.mo, endDate.d, 0, 0, 0, tz) + DAY_MS;
-    const reason = interaction.options.getString('sebep');
+    const rawReason = interaction.options.getString('sebep');
+    const reason = rawReason ? rawReason.trim() : '';
+    if (reason.length > 300) throw new ValidationError('Sebep en fazla 300 karakter olabilir.');
 
-    const req = ctx.services.leave.request(guildId, interaction.user.id, startAt, endAt, reason);
+    await deferEphemeral(interaction);
+    const req = ctx.services.leave.request(
+      guildId,
+      interaction.user.id,
+      startAt,
+      endAt,
+      reason || null,
+    );
 
     const channelId = ctx.config.channels.leaveLog;
     if (channelId) {
-      const embed = new EmbedBuilder()
-        .setColor(COLORS.info)
-        .setTitle('📅 İzin Talebi')
-        .addFields(
-          { name: 'Yetkili', value: `<@${interaction.user.id}>` },
-          { name: 'Başlangıç', value: new Date(startAt).toLocaleDateString('tr-TR') },
-          { name: 'Bitiş', value: new Date(endAt - DAY_MS).toLocaleDateString('tr-TR') },
-          { name: 'Sebep', value: reason || '—' },
-        )
-        .setTimestamp(new Date());
+      const embed = baseEmbed({
+        variant: 'info',
+        title: '📅 İzin Talebi',
+        fields: [
+          field('👤 Yetkili', `<@${interaction.user.id}>`, true),
+          field('🆔 Talep', `#${req.id}`, true),
+          field('📅 Başlangıç', formatDay(startAt, tz), true),
+          field('📅 Bitiş', formatDay(endAt - DAY_MS, tz), true),
+          field('📝 Sebep', reason || '—'),
+        ],
+      });
       const components = [
         row(
-          button(`leave:approve:${req.id}`, 'Onayla', SUCCESS),
-          button(`leave:reject:${req.id}`, 'Reddet', DANGER),
+          button(`leave:approve:${req.id}`, '✅ Onayla', SUCCESS),
+          button(`leave:reject:${req.id}`, '❌ Reddet', DANGER),
         ),
       ];
       await discord.sendMessage(channelId, { embeds: [embed], components });
     }
 
-    return interaction.reply({
-      content: '✅ İzin talebiniz oluşturuldu ve yönetime iletildi.',
-      ephemeral: true,
+    return interaction.editReply({
+      embeds: [
+        successEmbed(`✅ İzin talebiniz oluşturuldu ve yönetime iletildi. (Talep #${req.id})`),
+      ],
     });
   }
 
   if (sub === 'durum') {
     const current = ctx.services.leave.currentLeave(guildId, interaction.user.id);
     if (!current) {
-      return interaction.reply({
-        content: 'Aktif veya bekleyen izniniz bulunmuyor.',
-        ephemeral: true,
+      return respond(interaction, {
+        embeds: [infoEmbed('Aktif veya bekleyen izniniz bulunmuyor.')],
       });
     }
     const statusLabel =
       { pending: 'Beklemede', approved: 'Onaylandı', active: 'Aktif' }[current.status] ||
       current.status;
-    return interaction.reply({
-      content:
-        `📅 **İzin Durumu**\nDurum: **${statusLabel}**\n` +
-        `Başlangıç: ${new Date(current.start_at).toLocaleDateString('tr-TR')}\n` +
-        `Bitiş: ${new Date(current.end_at - DAY_MS).toLocaleDateString('tr-TR')}\n` +
-        `Sebep: ${current.reason || '—'}`,
-      ephemeral: true,
+    const embed = baseEmbed({
+      variant: 'info',
+      title: '📅 İzin Durumu',
+      description: `Durum: **${statusLabel}**`,
+      fields: [
+        field('📅 Başlangıç', formatDay(current.start_at, tz), true),
+        field('📅 Bitiş', formatDay(current.end_at - DAY_MS, tz), true),
+        field('📝 Sebep', current.reason || '—'),
+      ],
     });
+    return respond(interaction, { embeds: [embed] });
   }
 
   if (sub === 'iptal') {
     const current = ctx.services.leave.currentLeave(guildId, interaction.user.id);
     if (!current) {
-      return interaction.reply({ content: 'İptal edilecek izniniz bulunmuyor.', ephemeral: true });
+      return respond(interaction, { embeds: [infoEmbed('İptal edilecek izniniz bulunmuyor.')] });
     }
     await ctx.services.leave.cancel(guildId, current.id, interaction.user.id);
-    return interaction.reply({ content: '✅ İzniniz iptal edildi.', ephemeral: true });
+    return respond(interaction, { embeds: [successEmbed('✅ İzniniz iptal edildi.')] });
   }
 
   if (sub === 'bekleyen') {
@@ -125,12 +164,19 @@ export async function execute(interaction, ctx) {
       ? pending
           .map(
             (r) =>
-              `#${r.id} — <@${r.user_id}> — ${new Date(r.start_at).toLocaleDateString('tr-TR')} → ${new Date(
+              `**#${r.id}** — <@${r.user_id}> — ${formatDay(r.start_at, tz)} → ${formatDay(
                 r.end_at - DAY_MS,
-              ).toLocaleDateString('tr-TR')}`,
+                tz,
+              )}`,
           )
           .join('\n')
       : 'Bekleyen talep yok.';
-    return interaction.reply({ content: `📅 **Bekleyen İzinler**\n${lines}`, ephemeral: true });
+    const embed = baseEmbed({
+      variant: 'info',
+      title: '📋 Bekleyen İzinler',
+      description: lines,
+      footer: `Toplam ${pending.length} talep`,
+    });
+    return respond(interaction, { embeds: [embed] });
   }
 }

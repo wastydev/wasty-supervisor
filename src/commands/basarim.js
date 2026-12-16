@@ -1,5 +1,6 @@
-import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
-import { COLORS } from '../ui/embeds.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { baseEmbed } from '../ui/embeds.js';
+import { respond } from '../core/respond.js';
 
 export const data = new SlashCommandBuilder()
   .setName('basarim')
@@ -19,17 +20,19 @@ export async function execute(interaction, ctx) {
       .map((r) => r.achievement_key),
   );
 
+  const unlockedCount = achievements.filter((a) => unlocked.has(a.key)).length;
   const lines = achievements.length
     ? achievements
         .map((a) => `${unlocked.has(a.key) ? '✅' : '🔒'} **${a.label}** — ${a.description || ''}`)
         .join('\n')
     : 'Henüz başarım tanımlanmamış.';
 
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.primary)
-    .setTitle('🎖️ Başarımlar')
-    .setDescription(lines)
-    .setTimestamp(new Date());
+  const embed = baseEmbed({
+    variant: 'primary',
+    title: '🎖️ Başarımlar',
+    description: lines,
+    footer: achievements.length ? `Açılan: ${unlockedCount}/${achievements.length}` : undefined,
+  });
 
-  await interaction.reply({ embeds: [embed], ephemeral: true });
+  await respond(interaction, { embeds: [embed] });
 }

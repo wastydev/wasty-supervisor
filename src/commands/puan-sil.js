@@ -1,7 +1,8 @@
-import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
-import { PermissionError } from '../core/errors.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { PermissionError, ValidationError } from '../core/errors.js';
 import { CATEGORIES } from '../core/constants.js';
-import { COLORS } from '../ui/embeds.js';
+import { baseEmbed, field } from '../ui/embeds.js';
+import { deferEphemeral } from '../core/respond.js';
 
 export const data = new SlashCommandBuilder()
   .setName('puan-sil')
@@ -15,7 +16,9 @@ export const data = new SlashCommandBuilder()
       .setMinValue(1)
       .setMaxValue(100000),
   )
-  .addStringOption((o) => o.setName('sebep').setDescription('Sebep').setRequired(true));
+  .addStringOption((o) =>
+    o.setName('sebep').setDescription('Sebep').setRequired(true).setMaxLength(300),
+  );
 
 export async function execute(interaction, ctx) {
   const discord = ctx.services.discord;
@@ -24,8 +27,11 @@ export async function execute(interaction, ctx) {
   const guildId = ctx.config.guild.id;
   const target = interaction.options.getUser('kullanici', true);
   const amount = interaction.options.getInteger('miktar', true);
-  const reason = interaction.options.getString('sebep', true);
+  const reason = (interaction.options.getString('sebep', true) || '').trim();
+  if (!reason) throw new ValidationError('Sebep boş olamaz.');
   const now = Date.now();
+
+  await deferEphemeral(interaction);
 
   const result = ctx.services.xp.applyChange({
     guildId,
@@ -51,23 +57,29 @@ export async function execute(interaction, ctx) {
 
   const channelId = ctx.config.channels.pointLog;
   if (channelId) {
-    const embed = new EmbedBuilder()
-      .setColor(COLORS.danger)
-      .setTitle('➖ Manuel Puan Düşüldü')
-      .addFields(
-        { name: 'Yetkili', value: `<@${target.id}>` },
-        { name: 'Puan', value: `-${Math.abs(result.amount)}` },
-        { name: 'Sebep', value: reason },
-        { name: 'İşlemi Yapan', value: `<@${interaction.user.id}>` },
-      )
-      .setTimestamp(new Date(now));
+    const embed = baseEmbed({
+      variant: 'danger',
+      title: '➖ Manuel Puan Düşüldü',
+      fields: [
+        field('👤 Yetkili', `<@${target.id}>`, true),
+        field('➖ Puan', `-${Math.abs(result.amount)}`, true),
+        field('📝 Sebep', reason),
+        field('🛡️ İşlemi Yapan', `<@${interaction.user.id}>`, true),
+      ],
+      timestamp: now,
+    });
     await discord.sendMessage(channelId, { embeds: [embed] });
   }
 
   const actual = Math.abs(result.amount);
   const clamped = actual < amount ? ` (0'da sınırlandı)` : '';
-  await interaction.reply({
-    content: `<@${target.id}> kullanıcısından **-${actual}** puan düşüldü${clamped}.`,
-    ephemeral: true,
+  await interaction.editReply({
+    embeds: [
+      baseEmbed({
+        variant: 'warning',
+        title: '➖ Puan Düşüldü',
+        description: `<@${target.id}> kullanıcısından **-${actual}** puan düşüldü${clamped}.`,
+      }),
+    ],
   });
 }

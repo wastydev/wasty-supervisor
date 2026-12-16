@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { makeCtx } from './helpers.js';
+import { makeCtx, embedText } from './helpers.js';
 import { dateKey, addDays } from '../src/core/time.js';
 
 import * as statCmd from '../src/commands/stat.js';
@@ -107,8 +107,9 @@ test('command /puan-ekle: admin puan ekler ve loglar', async () => {
   });
   await addCmd.execute(interaction, ctx);
   assert.equal(ctx.services.xp.getMember(ctx.config.guild.id, 'u1').points, 40);
-  assert.equal(interaction.replies.length, 1);
-  assert.match(interaction.replies[0].content, /\+40/);
+  assert.equal(interaction.defers.length, 1);
+  assert.equal(interaction.edits.length, 1);
+  assert.match(embedText(interaction.edits[0]), /\+40/);
   assert.ok(ctx.services.db.prepare('SELECT 1 FROM audit_log WHERE type = ?').get('manual_bonus'));
 });
 
@@ -132,8 +133,9 @@ test('command /puan-sil: admin puan düşer', async () => {
   });
   await removeCmd.execute(interaction, ctx);
   assert.equal(ctx.services.xp.getMember(gid, 'u1').points, 70);
-  assert.equal(interaction.replies.length, 1);
-  assert.match(interaction.replies[0].content, /-30/);
+  assert.equal(interaction.defers.length, 1);
+  assert.equal(interaction.edits.length, 1);
+  assert.match(embedText(interaction.edits[0]), /-30/);
 });
 
 test('command /stat-sifirla: admin için onay butonları üretir', async () => {
@@ -176,7 +178,9 @@ test('command /izin: talep, durum, bekleyen ve iptal akışları', async () => {
     },
   });
   await leaveCmd.execute(reqInteraction, ctx);
-  assert.equal(reqInteraction.replies.length, 1);
+  assert.equal(reqInteraction.defers.length, 1);
+  assert.equal(reqInteraction.edits.length, 1);
+  assert.match(embedText(reqInteraction.edits[0]), /oluşturuldu/);
 
   const row = ctx.services.db
     .prepare('SELECT * FROM leave_requests WHERE guild_id = ? AND user_id = ?')
@@ -188,20 +192,21 @@ test('command /izin: talep, durum, bekleyen ve iptal akışları', async () => {
     options: { subcommand: 'durum' },
   });
   await leaveCmd.execute(statusInteraction, ctx);
-  assert.match(statusInteraction.replies[0].content, /Beklemede/);
+  assert.match(embedText(statusInteraction.replies[0]), /Beklemede/);
 
   const pendingInteraction = makeInteraction({
     userId: 'manager1',
     options: { subcommand: 'bekleyen' },
   });
   await leaveCmd.execute(pendingInteraction, ctx);
-  assert.match(pendingInteraction.replies[0].content, new RegExp(`#${row.id}`));
+  assert.match(embedText(pendingInteraction.replies[0]), new RegExp(`#${row.id}`));
 
   const cancelInteraction = makeInteraction({
     userId: 'staff1',
     options: { subcommand: 'iptal' },
   });
   await leaveCmd.execute(cancelInteraction, ctx);
+  assert.match(embedText(cancelInteraction.replies[0]), /iptal edildi/);
   assert.equal(ctx.services.leave.get(gid, row.id).status, 'cancelled');
 });
 
@@ -230,8 +235,9 @@ test('command /yetkili-panel: paneli oluşturur ve yanıtlar', async () => {
   ctx.services.discord.state.manager.add('manager1');
   const interaction = makeInteraction({ userId: 'manager1' });
   await panelCmd.execute(interaction, ctx);
-  assert.equal(interaction.replies.length, 1);
-  assert.match(interaction.replies[0].content, /Panel güncellendi/);
+  assert.equal(interaction.defers.length, 1);
+  assert.equal(interaction.edits.length, 1);
+  assert.match(embedText(interaction.edits[0]), /Panel güncellendi/);
   assert.ok(ctx.services.panel._get('panel.message'));
 });
 
@@ -262,6 +268,6 @@ test('command /rutbe-senkron: rollerini eşitler', async () => {
   const interaction = makeInteraction({ userId: 'admin1' });
   await rankSyncCmd.execute(interaction, ctx);
   assert.equal(interaction.defers.length, 1);
-  assert.match(interaction.edits[0].content, /1 rütbe güncellendi/);
+  assert.match(embedText(interaction.edits[0]), /1 rütbe güncellendi/);
   assert.equal(ctx.services.xp.getMember(gid, 'staff1').rank_index, 1);
 });

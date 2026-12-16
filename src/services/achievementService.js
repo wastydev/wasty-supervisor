@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../core/constants.js';
+import { baseEmbed, field } from '../ui/embeds.js';
 
 // Başarım (rozet) sistemi: kilometre taşlarına ulaşanlara rol/rozet + bonus.
 export class AchievementService {
@@ -80,7 +81,12 @@ export class AchievementService {
     const channelId = this.config.channels.achievementLog;
     const discord = this.services.discord;
     if (!channelId || !discord || !discord.sendMessage) return;
-    const content = `🎖️ **${ach.label}** başarımı kazanıldı!\n<@${userId}> — ${ach.description || ''}`;
-    await discord.sendMessage(channelId, { content });
+    const embed = baseEmbed({
+      variant: 'success',
+      title: '🎖️ Başarım Kazanıldı',
+      description: `<@${userId}> **${ach.label}** başarımını kazandı!`,
+      fields: ach.description ? [field('📝 Açıklama', ach.description)] : [],
+    });
+    await discord.sendMessage(channelId, { embeds: [embed] });
   }
 }

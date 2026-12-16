@@ -1,3 +1,6 @@
+import { warningEmbed } from '../../ui/embeds.js';
+import { respond } from '../../core/respond.js';
+
 export const id = 'panel';
 
 // customId: panel:refresh | panel:page:{n} | panel:event:{presetKey} | panel:stop
@@ -6,7 +9,9 @@ export async function execute(interaction, ctx, args) {
   const now = Date.now();
 
   if (!(await ctx.services.discord.isManager(interaction.user.id))) {
-    return interaction.reply({ content: 'Bu işlem için yetkiniz bulunmuyor.', ephemeral: true });
+    return respond(interaction, {
+      embeds: [warningEmbed('Bu işlem için yetkiniz bulunmuyor.')],
+    });
   }
 
   const action = args[1];
@@ -22,19 +27,22 @@ export async function execute(interaction, ctx, args) {
   } else if (action === 'event') {
     const presetKey = args[2];
     const preset = (ctx.config.events.presets || []).find((p) => p.key === presetKey);
-    if (preset) {
-      ctx.services.event.startEvent({
-        label: preset.label,
-        multiplier: preset.multiplier,
-        durationHours: preset.durationHours,
-        createdBy: interaction.user.id,
-        now,
+    if (!preset) {
+      return respond(interaction, {
+        embeds: [warningEmbed('Bilinmeyen etkinlik ön ayarı.')],
       });
     }
+    ctx.services.event.startEvent({
+      label: preset.label,
+      multiplier: preset.multiplier,
+      durationHours: preset.durationHours,
+      createdBy: interaction.user.id,
+      now,
+    });
   } else if (action === 'stop') {
     ctx.services.event.stopEvent(now);
   } else if (action !== 'refresh') {
-    return interaction.reply({ content: 'Bilinmeyen panel işlemi.', ephemeral: true });
+    return respond(interaction, { embeds: [warningEmbed('Bilinmeyen panel işlemi.')] });
   }
 
   const { payload, signature } = ctx.services.panel.render(guildId, { page, now });

@@ -1,4 +1,5 @@
 ﻿import { ValidationError } from '../core/errors.js';
+import { baseEmbed, field } from '../ui/embeds.js';
 
 const DAY_MS = 86400000;
 
@@ -75,11 +76,17 @@ export class RankService {
     const discord = this.services.discord;
     if (!channelId || !discord || !discord.sendMessage) return;
     try {
-      await discord.sendMessage(channelId, {
-        content:
-          `⚠️ <@${userId}> rütbe düşürüldü: **${fromRank?.label || '—'}** → **${toRank?.label || '—'}**` +
-          (actorId ? ` (işlem: <@${actorId}>)` : ''),
+      const embed = baseEmbed({
+        variant: 'danger',
+        title: '⚠️ Rütbe Düşürüldü',
+        description: `<@${userId}> rütbesi düşürüldü.`,
+        fields: [
+          field('⬇️ Önceki', fromRank?.label || '—', true),
+          field('⬇️ Yeni', toRank?.label || '—', true),
+          ...(actorId ? [field('🛡️ İşlem', `<@${actorId}>`, true)] : []),
+        ],
       });
+      await discord.sendMessage(channelId, { embeds: [embed] });
     } catch (err) {
       this.services.logger?.warn?.('Rütbe düşürme bildirimi gönderilemedi:', err?.message || err);
     }
@@ -175,9 +182,13 @@ export class RankService {
     const prev = this.rankByKey(fromKey);
     const fromLabel = prev ? prev.label : 'Yetkisiz';
     try {
-      await discord.sendMessage(channelId, {
-        content: `🎉 <@${userId}> rütbe atladı: **${fromLabel}** → **${targetRank.label}**`,
+      const embed = baseEmbed({
+        variant: 'success',
+        title: '🎉 Rütbe Terfisi',
+        description: `<@${userId}> rütbe atladı!`,
+        fields: [field('⬆️ Önceki', fromLabel, true), field('⬆️ Yeni', targetRank.label, true)],
       });
+      await discord.sendMessage(channelId, { embeds: [embed] });
     } catch (err) {
       this.services.logger?.warn?.('Terfi bildirimi gönderilemedi:', err?.message || err);
     }

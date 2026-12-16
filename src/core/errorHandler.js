@@ -1,4 +1,6 @@
 import { AppError } from './errors.js';
+import { respond } from './respond.js';
+import { baseEmbed, errorEmbed, warningEmbed } from '../ui/embeds.js';
 
 // Kullanıcıya teknik detay sızdırmadan hata yönetimi.
 export async function handleInteractionError(interaction, err, ctx) {
@@ -14,13 +16,10 @@ export async function handleInteractionError(interaction, err, ctx) {
     ? err.userMessage
     : 'Bir hata oluştu. Lütfen daha sonra tekrar deneyin.';
   const ephemeral = isAppError ? err.ephemeral : true;
+  const embed = isAppError ? warningEmbed(message) : errorEmbed(message);
 
   try {
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ content: message, ephemeral });
-    } else {
-      await interaction.reply({ content: message, ephemeral });
-    }
+    await respond(interaction, { embeds: [embed], ephemeral });
   } catch (replyErr) {
     logger.error('Hata yanıtı gönderilemedi:', replyErr);
   }
@@ -31,7 +30,13 @@ async function reportToErrorChannel(ctx, err) {
   if (!channelId || !ctx.services.discord.sendMessage) return;
   try {
     await ctx.services.discord.sendMessage(channelId, {
-      content: formatErrorForChannel(err),
+      embeds: [
+        baseEmbed({
+          variant: 'danger',
+          title: 'Beklenmeyen Hata',
+          description: formatErrorForChannel(err),
+        }),
+      ],
     });
   } catch {
     /* hata kanalı da çalışmıyorsa sessizce geç */
