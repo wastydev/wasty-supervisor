@@ -4,7 +4,7 @@ Modüler Discord **Yetkili Denetim ve Terfi Botu**. Sesli kanal, mesaj, davet ve
 
 > Node.js **22+** gerekir. Veri katmanı SQLite (`better-sqlite3`) üzerinde WAL modunda çalışır. PM2 için **tek instance / fork modu** zorunludur.
 >
-> **Sürüm:** `1.3.0` — denetim/terfi genişlemesi: `/puan-gecmis`, `/kariyer`, `/sezon`, `/takim-gorevi`, terfi onay kuyruğu, düzeltme talepleri, izin v2, bildirim tercihleri, tekrarlayan etkinlikler, retention, tablo dışa aktarma, `doctor`/`backup:verify`/`parser:test`, JSON log, `check`.
+> **Sürüm:** `1.4.0` — bağımlılık güncellemeleri (`node-cron` 4.x, `dotenv` 18.x, `better-sqlite3` 12.11.x hattında sabit) ve scheduler idempotency/timezone regresyon testleri.
 
 ## İçindekiler
 
@@ -54,7 +54,7 @@ Testleri çalıştırmak için:
 npm test
 ```
 
-Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (42 test dosyası, 191 test). Kalite kapısı (tek komut: `npm run check`):
+Test paketi Discord API'sine bağlanmadan `node:test` ile çalışır (43 test dosyası, 193 test). Kalite kapısı (tek komut: `npm run check`):
 
 ```bash
 npm run lint
